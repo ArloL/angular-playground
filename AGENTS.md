@@ -8,6 +8,7 @@ For full details see @CONTRIBUTING.md and @ARCHITECTURE.md.
 - `npm run lint` — ESLint (warnings treated as errors)
 - `npm run format` — Run Prettier for formatting
 - `npm run e2e` — Playwright visual regression tests (starts dev server automatically)
+- `npm run e2e:sync` — Two phones on the real `server/sync.php`; needs `php` and `mysqld`, see README.md
 - `npm start` — Dev server on port 58967, served under `/angular-playground/`
 
 IMPORTANT: Always run `npm test`, `npm run lint`, and `npm run format:check` after making changes. Do not consider work done if any of these fail.
@@ -17,10 +18,11 @@ IMPORTANT: Always run `npm test`, `npm run lint`, and `npm run format:check` aft
 - Angular 22 standalone PWA — **no NgModules**. All components use `standalone: true`.
 - **Mobile-only UI.** Do not add styles or layouts for larger viewports.
 - **Icons only.** Use icons instead of text for buttons, labels, errors, and all UI elements. Do not use English text in the UI; names, amounts and dates are text. Every icon that carries meaning needs an `aria-label`.
-- All data is in `Ledger` (`src/app/ledger/ledger.ts`): signals to read, async methods to write, IndexedDB behind it. No server yet.
+- All data is in `Ledger` (`src/app/ledger/ledger.ts`): signals to read, async methods to write, IndexedDB behind it. `Sharing` (`src/app/sharing/sharing.ts`) keeps it in sync with the other phone.
+- The invite's secret MUST never be logged, exported or sent anywhere.
 - Every `Ledger` write MUST be wrapped in `try/catch`. On failure show `<apezzi-save-error>` and keep what was entered.
 - Money is integer cents, days are `YYYY-MM-DD` text. Never use floats or `Date` for either.
-- Record fields are merged one by one once sync exists. Values that must change together belong in one field.
+- Sync merges records field by field; no field may be called `marks`. Values that must change together belong in one field.
 - Bulma v1.0.4 CSS framework via SCSS.
 
 ## Code style

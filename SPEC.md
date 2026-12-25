@@ -1,10 +1,12 @@
 # apezzi — specification
 
-Two people keep their shared expenses in one ledger and see who owes whom. For now it is entered on one phone, which keeps the data and works offline; [TODO.md](TODO.md) has what comes next.
+Two people keep their shared expenses in one ledger and see who owes whom. Each phone keeps all of it and works offline; once shared, what one phone enters appears on the other.
 
 ## First start
 
 Two different names, and which of them this phone belongs to. No login, no sample data. Both can be changed in the settings.
+
+Below that a field for the link from the other phone, see [Sharing](#sharing).
 
 On an iPhone the installed app keeps its data apart from Safari's, so install it before entering anything.
 
@@ -29,6 +31,7 @@ From top to bottom:
 
 - **Half and half:** the payer bears an odd cent. Of 10.01 € paid by Robin, Robin bears 5.01 € and Sam 5.00 €.
 - **Exact amounts:** typing one share replaces it and fills in the other, so that both always add up to the amount. Clearing it brings back the share from before.
+- **Changing the total after the shares** blocks saving, also when editing, and shows `12.00 € + 48.00 € ≠ 70.00 €` until a share is typed again. Otherwise one person would get the whole difference unnoticed.
 - **Unclear amounts are refused**, not guessed: `1.234` could be a thousand or one and a bit. `1.234,56` and `1,234.56` are clear.
 - Every field can be edited later. Deleting asks first.
 
@@ -36,13 +39,28 @@ From top to bottom:
 
 Records a payment of the whole open balance, today, after asking. It appears among the entries and can be deleted, which asks too, but not edited.
 
+If both phones settle before they know of the other's payment, one payment is kept: the one that reached the server first. If the phones saw different balances, what that payment doesn't cover is open again and shows on home.
+
 ## Starting balance
 
 What one owed the other before the first entry. Set and corrected in the settings; empty or zero means none. Nobody is preselected as the one who owes, and the balance that home will show appears before saving.
 
+## Sharing
+
+- **Share:** a button in the settings hands a private link to the share sheet, or copies it where there is none. From then on the phone syncs. The button always gives the same link. Whoever has it can read and change everything, and it can't be revoked.
+- **Join:** open the link, or paste it on the first start screen or in the settings. An iPhone's installed app needs the pasting, as links open in Safari. The names appear; tapping one's own takes over the shared ledger, names and starting balance.
+- **Replacing:** joining a ledger deletes what is on the phone. If that is more than names, it asks first and shows the number of entries on both sides and the balance here.
+- **Timing:** changes arrive within about 5 seconds while both phones have the app open, otherwise when it is next opened.
+- **Both changed the same entry:** changes to different fields are both kept. Of two changes to the same field, or to amount, split and payer, the first to reach the server wins. An edit wins against a deletion made without knowing of it.
+- **A form being filled in** is never changed by what arrives. If its expense was deleted on the other phone, it says so and can't be saved.
+- **Sign** between home and settings, only when something is off: a cloud with the number of changes that wait for a connection; a pulled plug when there is no connection; an arrow when the other phone has a newer version of the app; a red triangle when the phones can't be made to match.
+- **Refused links:** damaged ones, and those that name another server than the app's own.
+- Records are encrypted on the phones. The server sees their number, size and times, not their content.
+- A site without the server, such as GitHub Pages, shows none of this.
+
 ## Export
 
-Writes everything except deleted entries to `apezzi-<date>.json`: through the share sheet, or as a download where there is none or it refuses JSON, as Chrome on Android does.
+Writes everything except deleted entries and the private link to `apezzi-<date>.json`: through the share sheet, or as a download where there is none or it refuses JSON, as Chrome on Android does.
 
 ## Saving and failures
 
