@@ -1,6 +1,10 @@
 import 'fake-indexeddb/auto';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import {
+  provideRouter,
+  Router,
+  withComponentInputBinding,
+} from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { IDBFactory } from 'fake-indexeddb';
 import { AppComponent } from './app.component';
@@ -47,7 +51,7 @@ describe('AppComponent', () => {
     globalThis.indexedDB = new IDBFactory();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter(routes),
+        provideRouter(routes, withComponentInputBinding()),
         provideServiceWorker('', { enabled: false }),
       ],
     });
@@ -131,18 +135,42 @@ describe('AppComponent', () => {
     expect(shares()).toEqual(['3,50', '16.50']);
     await type('share-input', '20', 1);
     expect(shares()).toEqual(['0.00', '20']);
-    await type('amount-input', '25');
-    expect(shares()).toEqual(['5.00', '20']);
-
     await click('split-exact-button');
-    expect(shares()).toEqual(['5.00', '20']);
+    expect(shares()).toEqual(['0.00', '20']);
 
     const save = () => all<HTMLButtonElement>('save-expense-button')[0];
+    await type('amount-input', '25');
     await type('share-input', '25.01', 1);
     expect(save().disabled).toBe(true);
     await type('share-input', '25', 1);
     await click('save-expense-button');
     expect(TestBed.inject(Ledger).balance()).toBe(2500);
+  });
+
+  it('asks for the shares again when the total changes', async () => {
+    await enterNames();
+    await type('amount-input', '60');
+    await click('split-exact-button');
+    await type('share-input', '12');
+    await click('save-expense-button');
+    await click('expense-link');
+
+    const save = () => all<HTMLButtonElement>('save-expense-button')[0];
+    const shares = () =>
+      all<HTMLInputElement>('share-input').map(
+        ({ value, placeholder }) => value || placeholder,
+      );
+    expect(shares()).toEqual(['12.00', '48.00']);
+    await type('amount-input', '70');
+    expect(shares()).toEqual(['12.00', '48.00']);
+    expect(all('shares-outdated')[0].textContent).toContain('70.00');
+    expect(save().disabled).toBe(true);
+
+    await type('share-input', '22');
+    expect(shares()).toEqual(['22', '48.00']);
+    expect(all('shares-outdated').length).toBe(0);
+    await click('save-expense-button');
+    expect(TestBed.inject(Ledger).balance()).toBe(4800);
   });
 
   it('goes back to the halves when a typed share is cleared', async () => {
