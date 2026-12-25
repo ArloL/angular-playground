@@ -105,6 +105,8 @@ test('deletes an expense only after asking', async ({ page }) => {
 test('settles up, and a payment can be deleted', async ({ page }) => {
   await enterNames(page);
   await addExpense(page, '10', 'Bread');
+  // Entries of the same millisecond have no fixed order.
+  await page.clock.setFixedTime(new Date('2026-03-15T12:01:00+01:00'));
   await page.getByTestId('settle-button').click();
   await expect(page).toHaveScreenshot('settle.png');
   await page.getByTestId('confirm-button').click();
