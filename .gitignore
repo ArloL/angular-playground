@@ -26,3 +26,8 @@
 # Playwright
 /test-results/
 /playwright-report/
+
+# Database credentials, written by scripts/deploy.py on the site
+/server/config.php
+
+__pycache__/
