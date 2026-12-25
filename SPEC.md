@@ -31,6 +31,7 @@ From top to bottom:
 
 - **Half and half:** the payer bears an odd cent. Of 10.01 € paid by Robin, Robin bears 5.01 € and Sam 5.00 €.
 - **Exact amounts:** typing one share replaces it and fills in the other, so that both always add up to the amount. Clearing it brings back the share from before.
+- **A share typed before the amount** counts once the amount is there. If it is larger, `12.00 € > 10.00 €` says why saving is blocked.
 - **Changing the total after the shares** blocks saving, also when editing, and shows `12.00 € + 48.00 € ≠ 70.00 €` until a share is typed again. Otherwise one person would get the whole difference unnoticed.
 - **Unclear amounts are refused**, not guessed: `1.234` could be a thousand or one and a bit. `1.234,56` and `1,234.56` are clear.
 - Every field can be edited later. Deleting asks first.

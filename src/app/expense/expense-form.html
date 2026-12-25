@@ -13,6 +13,7 @@
         [placeholder]="0 | money"
         [value]="amountText()"
         (input)="amountText.set($event.target.value)"
+        (change)="fixTotal()"
         data-testid="amount-input"
       />
     </div>
@@ -147,6 +148,14 @@
     >
       {{ shares[0] | money }} + {{ shares[1] | money }} ≠
       {{ amount() ?? 0 | money }}
+    </p>
+  } @else if (tooLargeShare(); as share) {
+    <p
+      class="has-text-danger has-text-centered mb-3"
+      role="alert"
+      data-testid="share-too-large"
+    >
+      {{ share | money }} > {{ amount() ?? 0 | money }}
     </p>
   }
 
