@@ -139,6 +139,17 @@
     </div>
   }
 
+  @if (outdatedShares(); as shares) {
+    <p
+      class="has-text-danger has-text-centered mb-3"
+      role="alert"
+      data-testid="shares-outdated"
+    >
+      {{ shares[0] | money }} + {{ shares[1] | money }} ≠
+      {{ amount() ?? 0 | money }}
+    </p>
+  }
+
   @if (failed()) {
     <apezzi-save-error />
   }

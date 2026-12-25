@@ -44,10 +44,17 @@ export class ExpenseForm implements OnInit {
   protected chosenPayer = signal<RecordId | null>(null);
   protected payer = computed(() => this.chosenPayer() ?? this.people().me.id);
   protected exact = signal(false);
-  /** The share that was typed; the other person bears the rest. */
-  private typedShare = signal<{ id: RecordId; text: string } | null>(null);
-  /** My share as stored, in effect until one is typed. */
-  private storedShare = signal<number | null>(null);
+  /**
+   * The share that was typed or stored; the other person bears the rest of the
+   * `total` it was meant for. With another total neither share counts any more.
+   */
+  private chosenShare = signal<{
+    readonly id: RecordId;
+    /** Null as stored. */
+    readonly text: string | null;
+    readonly cents: number | null;
+    readonly total: number | null;
+  } | null>(null);
   /** The expense as this form was filled from it. */
   private before: Row<Expense> | null = null;
 
@@ -65,24 +72,32 @@ export class ExpenseForm implements OnInit {
     const amount = this.amount();
     if (amount === null) return null;
     const { me, other } = this.people();
-    if (this.exact()) {
-      const typed = this.typedShare();
-      const id = typed?.id ?? me.id;
-      const share = typed ? parseCents(typed.text) : this.storedShare();
-      if (typed || share !== null) {
-        if (share === null || share > amount) return null;
-        return {
-          [id]: share,
-          [id === me.id ? other.id : me.id]: amount - share,
-        };
-      }
-    }
+    const chosen = this.exact() ? this.chosenShare() : null;
+    if (chosen) return chosen.total === amount ? this.chosenShares() : null;
     const halves = splitInHalf(amount);
     const payer = this.payer();
     return {
       [payer]: halves.payer,
       [payer === me.id ? other.id : me.id]: halves.other,
     };
+  });
+
+  /** What was chosen, whether or not it still fits the amount. */
+  private chosenShares = computed<Shares | null>(() => {
+    const chosen = this.chosenShare();
+    if (!chosen) return null;
+    const { id, cents, total } = chosen;
+    if (cents === null || total === null || cents > total) return null;
+    const { me, other } = this.people();
+    return { [id]: cents, [id === me.id ? other.id : me.id]: total - cents };
+  });
+
+  /** The shares that no longer add up, as the total was changed after them. */
+  protected outdatedShares = computed(() => {
+    const chosen = this.chosenShares();
+    const amount = this.amount();
+    if (!this.exact() || !chosen || !amount || this.shares()) return null;
+    return this.persons().map(({ id }) => chosen[id] ?? 0);
   });
 
   protected valid = computed(
@@ -102,13 +117,15 @@ export class ExpenseForm implements OnInit {
     this.chosenPayer.set(expense.payer);
     if (expense.shares[expense.payer] !== splitInHalf(amount).payer) {
       this.exact.set(true);
-      this.storedShare.set(expense.shares[this.people().me.id] ?? 0);
+      const { id } = this.people().me;
+      const cents = expense.shares[id] ?? 0;
+      this.chosenShare.set({ id, text: null, cents, total: amount });
     }
   }
 
   protected shareText(id: RecordId): string {
-    const typed = this.typedShare();
-    return typed?.id === id ? typed.text : '';
+    const chosen = this.chosenShare();
+    return chosen?.id === id ? (chosen.text ?? '') : '';
   }
 
   /**
@@ -116,19 +133,22 @@ export class ExpenseForm implements OnInit {
    * WebKit drops a selection made on focus and types into the old number.
    */
   protected shareInEffect(id: RecordId): string {
-    const share = this.shares()?.[id];
+    const share = (this.shares() ?? this.chosenShares())?.[id];
     return share === undefined ? '' : formatInput(share);
   }
 
   protected typeShare(id: RecordId, text: string) {
-    this.typedShare.set(text.trim() === '' ? null : { id, text });
+    this.chosenShare.set(
+      text.trim() === ''
+        ? null
+        : { id, text, cents: parseCents(text), total: this.amount() },
+    );
   }
 
   protected chooseSplit(exact: boolean) {
     if (exact === this.exact()) return;
     this.exact.set(exact);
-    this.typedShare.set(null);
-    this.storedShare.set(null);
+    this.chosenShare.set(null);
   }
 
   /** Clearing the field brings the date back. */
