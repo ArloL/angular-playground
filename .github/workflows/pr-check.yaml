@@ -56,7 +56,7 @@ jobs:
     - name: Make sure build did not change anything
       run: git diff --exit-code
     - name: Install Playwright browsers
-      run: npx playwright install --with-deps chromium
+      run: npx playwright install --with-deps chromium webkit
     - name: Run e2e tests
       run: npm run e2e
     - name: Upload Playwright report

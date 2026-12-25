@@ -1,12 +1,12 @@
-<form (submit)="save($event)">
+<div role="group" aria-label="Expense">
   <div class="field has-addons">
     <div class="control is-expanded">
       <input
+        apezziDoneKey
         class="input is-large has-text-right"
         [class.is-danger]="amountUnclear()"
         type="text"
         inputmode="decimal"
-        enterkeyhint="done"
         autocomplete="off"
         aria-label="Amount"
         [attr.aria-invalid]="amountUnclear()"
@@ -38,9 +38,9 @@
   <div class="field">
     <div class="control">
       <input
+        apezziDoneKey
         class="input"
         type="text"
-        enterkeyhint="done"
         autocomplete="off"
         maxlength="200"
         aria-label="Note"
@@ -75,11 +75,12 @@
       <i class="fa-solid fa-calendar-day"></i>
     </span>
     <input
+      apezziDoneKey
       class="input"
       type="date"
       aria-label="Date"
       [value]="date()"
-      (change)="chooseDate($event.target.value)"
+      (change)="chooseDate($event.target)"
       data-testid="date-input"
     />
   </div>
@@ -121,15 +122,15 @@
         <label>
           <span class="name is-size-7">{{ person.current.name }}</span>
           <input
-            class="input has-text-right"
+            apezziDoneKey
+            class="input share has-text-right"
             [class.is-danger]="amount() !== null && !shares()"
             type="text"
             inputmode="decimal"
-            enterkeyhint="done"
             autocomplete="off"
             [attr.aria-label]="'Share of ' + person.current.name"
+            [placeholder]="shareInEffect(person.id)"
             [value]="shareText(person.id)"
-            (focus)="$event.target.select()"
             (input)="typeShare(person.id, $event.target.value)"
             data-testid="share-input"
           />
@@ -143,15 +144,16 @@
   }
 
   <button
-    type="submit"
+    type="button"
     class="button is-primary is-fullwidth"
     [class.is-loading]="saving()"
     [disabled]="!valid() || saving()"
     [attr.aria-label]="expense() ? 'Save expense' : 'Add expense'"
+    (click)="save()"
     data-testid="save-expense-button"
   >
     <span class="icon">
       <i [class]="expense() ? 'fa-solid fa-check' : 'fa-solid fa-plus'"></i>
     </span>
   </button>
-</form>
+</div>

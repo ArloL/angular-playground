@@ -138,12 +138,19 @@ describe('Ledger', () => {
 
   it('renames people and changes who is me without new records', async () => {
     const { me, other } = ledger.people()!;
-    await ledger.savePeople(['Samuel', 'Robin'], 1);
+    await ledger.savePeople(['Samuel', 'Robin'], 1, { me, other });
     expect(ledger.people()!.me.id).toBe(other.id);
     expect(ledger.people()!.other).toEqual({
       id: me.id,
       current: { ...me.current, name: 'Samuel' },
     });
+  });
+
+  it('keeps a name that was changed elsewhere', async () => {
+    const opened = ledger.people()!;
+    await ledger.savePeople(['Samuel', 'Robin'], 0, opened);
+    await ledger.savePeople(['Sam', 'Robin'], 1, opened);
+    expect(ledger.people()!.other.current.name).toBe('Samuel');
   });
 
   it('reopens a connection that was lost', async () => {

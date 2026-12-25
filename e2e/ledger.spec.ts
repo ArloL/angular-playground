@@ -63,7 +63,10 @@ test('edits every field of an expense', async ({ page }) => {
   await page.getByTestId('date-input').fill('2026-02-28');
   await page.getByTestId('split-exact-button').click();
   await page.getByTestId('share-input').first().fill('12');
-  await expect(page.getByTestId('share-input').last()).toHaveValue('18.00');
+  await expect(page.getByTestId('share-input').last()).toHaveAttribute(
+    'placeholder',
+    '18.00',
+  );
   await expect(page).toHaveScreenshot('edit.png', { fullPage: true });
   await page.getByTestId('save-expense-button').click();
 
@@ -72,7 +75,10 @@ test('edits every field of an expense', async ({ page }) => {
   await expect(page.getByTestId('entries')).toContainText('Sat, Feb 28');
   await expect(page.getByTestId('balance')).toContainText('12.00');
   await page.getByTestId('expense-link').click();
-  await expect(page.getByTestId('share-input').first()).toHaveValue('12.00');
+  await expect(page.getByTestId('share-input').first()).toHaveAttribute(
+    'placeholder',
+    '12.00',
+  );
   await expect(page.getByTestId('category-car-button')).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -107,6 +113,7 @@ test('settles up, and a payment can be deleted', async ({ page }) => {
   await page.reload();
   await expect(page.getByTestId('balance')).toContainText('0.00');
   await expect(page.getByTestId('payment-link')).toContainText('5.00');
+  await expect(page).toHaveScreenshot('settled.png');
   await page.getByTestId('payment-link').click();
   await page.getByTestId('delete-button').click();
   await page.getByTestId('confirm-button').click();
@@ -117,8 +124,16 @@ test('settles up, and a payment can be deleted', async ({ page }) => {
 test('starting balance, corrected and exported', async ({ page }) => {
   await enterNames(page);
   await page.getByTestId('nav-settings').click();
-  await page.getByTestId('debtor-button').last().click();
   await page.getByTestId('opening-input').fill('42');
+  await expect(page.getByTestId('save-opening-button')).toBeDisabled();
+  await page.getByTestId('debtor-button').first().click();
+  await expect(page.getByTestId('opening-preview')).toHaveText(
+    /Robin\s*−42\.00.*Sam\s*\+42\.00/,
+  );
+  await page.getByTestId('debtor-button').last().click();
+  await expect(page.getByTestId('opening-preview')).toHaveText(
+    /Robin\s*\+42\.00.*Sam\s*−42\.00/,
+  );
   await page.getByTestId('save-opening-button').click();
   await expect(page.getByTestId('save-opening-button')).toBeDisabled();
   await page.getByTestId('opening-input').fill('24.50');
@@ -132,6 +147,78 @@ test('starting balance, corrected and exported', async ({ page }) => {
 
   await page.reload();
   await page.getByTestId('nav-home').click();
-  await expect(page.getByTestId('balance')).toContainText('24.50');
-  await expect(page.getByTestId('opening-link')).toContainText('24.50');
+  await expect(page.getByTestId('balance')).toHaveText(
+    /Robin\s*\+24\.50.*Sam\s*−24\.50/,
+  );
+  await expect(page.getByTestId('opening-link')).toContainText('−24.50');
+});
+
+test(
+  'the done key closes the keyboard and saves nothing',
+  {
+    tag: '@keyboard',
+  },
+  async ({ page }) => {
+    await enterNames(page);
+    for (const field of ['amount-input', 'note-input']) {
+      await page.getByTestId(field).tap();
+      await page.keyboard.type('31');
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId(field)).not.toBeFocused();
+      await expect(page.getByTestId(field)).toHaveValue('31');
+    }
+    await page.getByTestId('payer-button').last().tap();
+    await page.getByTestId('save-expense-button').tap();
+    await expect(page.getByTestId('expense-link')).toHaveCount(1);
+    await expect(page.getByTestId('expense-link')).toContainText('−15.50');
+  },
+);
+
+test(
+  'typing a share replaces the one shown',
+  {
+    tag: '@keyboard',
+  },
+  async ({ page }) => {
+    await enterNames(page);
+    await page.getByTestId('amount-input').fill('60');
+    await page.getByTestId('split-exact-button').tap();
+    await page.getByTestId('share-input').first().tap();
+    await page.keyboard.type('0');
+    await page.getByTestId('save-expense-button').tap();
+    await expect(page.getByTestId('expense-link')).toContainText('+60.00');
+
+    await page.getByTestId('expense-link').tap();
+    await page.getByTestId('share-input').last().tap();
+    await page.keyboard.type('20');
+    await page.getByTestId('save-expense-button').tap();
+    await expect(page.getByTestId('expense-link')).toContainText('+20.00');
+  },
+);
+
+test('an edit leaves alone what was changed elsewhere', async ({ page }) => {
+  await enterNames(page);
+  await addExpense(page, '10', 'Bread');
+  await page.getByTestId('expense-link').click();
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await other.getByTestId('amount-input').fill('20');
+  await other.getByTestId('save-expense-button').click();
+  await expect(other.getByTestId('expense-link')).toContainText('20.00');
+
+  await page.getByTestId('note-input').fill('Rolls');
+  await page.getByTestId('save-expense-button').click();
+  await expect(page.getByTestId('expense-link')).toContainText('Rolls');
+  await expect(page.getByTestId('expense-link')).toContainText('20.00');
+});
+
+test('icons are served, and not from the /icons/ that Apache claims', async ({
+  request,
+}) => {
+  const manifest = await (await request.get('manifest.webmanifest')).json();
+  for (const { src } of manifest.icons) {
+    expect(src).not.toMatch(/^icons\//);
+    const response = await request.get(src);
+    expect(response.headers()['content-type']).toBe('image/png');
+  }
 });

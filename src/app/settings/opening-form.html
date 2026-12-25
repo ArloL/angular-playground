@@ -1,24 +1,12 @@
-<form (submit)="save($event)">
-  @for (person of persons(); track person.id) {
-    <button
-      type="button"
-      class="button is-fullwidth mb-2"
-      [class.is-primary]="debtor() === person.id"
-      [attr.aria-pressed]="debtor() === person.id"
-      (click)="debtor.set(person.id)"
-      data-testid="debtor-button"
-    >
-      <apezzi-transfer [from]="person.id" label="owed" />
-    </button>
-  }
+<div role="group" aria-label="Starting balance">
   <div class="field">
     <div class="control">
       <input
+        apezziDoneKey
         class="input has-text-right"
         [class.is-danger]="amount() === null"
         type="text"
         inputmode="decimal"
-        enterkeyhint="done"
         autocomplete="off"
         aria-label="Starting balance"
         [attr.aria-invalid]="amount() === null"
@@ -29,17 +17,43 @@
       />
     </div>
   </div>
+  <div class="debtors mb-3" role="group" aria-label="Who owes it">
+    @for (person of persons(); track person.id) {
+      <button
+        type="button"
+        class="button"
+        [class.is-danger]="debtor() === person.id"
+        [attr.aria-pressed]="debtor() === person.id"
+        [attr.aria-label]="person.current.name + ' owes'"
+        (click)="debtor.set(person.id)"
+        data-testid="debtor-button"
+      >
+        <span class="name">{{ person.current.name }}</span>
+        <span class="icon"><i class="fa-solid fa-minus"></i></span>
+      </button>
+    }
+  </div>
+  @let balance = preview();
+  @if (balance !== null) {
+    <div class="preview mb-3" data-testid="opening-preview">
+      <span class="icon" role="img" aria-label="Balance after saving">
+        <i class="fa-solid fa-house"></i>
+      </span>
+      <apezzi-standing [balance]="balance" />
+    </div>
+  }
   @if (failed()) {
     <apezzi-save-error />
   }
   <button
-    type="submit"
+    type="button"
     class="button is-primary is-fullwidth"
     [class.is-loading]="saving()"
     [disabled]="!savable() || saving()"
     aria-label="Save starting balance"
+    (click)="save()"
     data-testid="save-opening-button"
   >
     <span class="icon"><i class="fa-solid fa-check"></i></span>
   </button>
-</form>
+</div>
