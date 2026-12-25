@@ -5,11 +5,20 @@ import {
   Injectable,
   signal,
 } from '@angular/core';
+import { Subject } from 'rxjs';
+import { Invite } from '../sync/invite';
+import { SyncState, SyncStep, SyncStore } from '../sync/sync-store';
 import { balanceFor } from './balance';
-import { Changes, LedgerDatabase } from './ledger-database';
+import {
+  Changes,
+  Contents,
+  LedgerDatabase,
+  Membership,
+} from './ledger-database';
 import { PlainDate } from './plain-date';
 import {
   Expense,
+  idAfter,
   isDeleted,
   isLive,
   LedgerRecord,
@@ -31,6 +40,18 @@ export interface People {
 
 export type ExpenseFields = Omit<Expense, 'format' | 'kind' | 'created'>;
 
+/**
+ * A payment of the whole balance, before it is recorded. Its id depends only on
+ * the payments known here. So if both phones settle without knowing of the
+ * other's payment, they write the same record, and sync makes one of the two.
+ */
+export interface Settlement {
+  readonly id: RecordId;
+  readonly payer: RecordId;
+  readonly receiver: RecordId;
+  readonly amount: number;
+}
+
 /** The record was deleted before a change to it could be saved. */
 export class RecordGoneError extends Error {
   public override readonly name = 'RecordGoneError';
@@ -41,7 +62,7 @@ export class RecordGoneError extends Error {
  * change shows only once it is stored; every method that writes can reject.
  */
 @Injectable({ providedIn: 'root' })
-export class Ledger {
+export class Ledger implements SyncStore {
   private database = inject(LedgerDatabase);
   private channel = new BroadcastChannel('apezzi');
 
@@ -79,6 +100,16 @@ export class Ledger {
     return me === null ? 0 : balanceFor(me, this.rows().values());
   });
 
+  private currentInvite = signal<Invite | null>(null, {
+    equal: (a, b) => a?.space === b?.space,
+  });
+  /** Of the space this phone syncs with, once it shares. */
+  public readonly invite = this.currentInvite.asReadonly();
+
+  private ownChanges = new Subject<void>();
+  /** Something was entered or changed on this phone. */
+  public readonly changed = this.ownChanges.asObservable();
+
   constructor() {
     // Another tab, or the installed app beside the browser, wrote something.
     this.channel.onmessage = () => this.load();
@@ -87,9 +118,7 @@ export class Ledger {
 
   public async load(): Promise<void> {
     try {
-      const { rows, me } = await this.database.read();
-      this.rows.set(new Map(rows.map((row) => [row.id, row])));
-      this.meId.set(me);
+      this.showAll(await this.database.read());
       this.loadState.set('ready');
     } catch (error) {
       console.error(error);
@@ -151,25 +180,49 @@ export class Ledger {
     await this.write({ edit: [changeOf(before, fields)] });
   }
 
-  /** Records that the open balance, as shown, was paid. */
-  public async settle(balance: number, date: PlainDate): Promise<void> {
+  /** The payment that would settle the balance; null if there is none. */
+  public settlement(): Settlement | null {
     const people = this.people();
-    if (!people || balance === 0) {
-      return;
+    const opening = this.opening();
+    const balance = this.balance();
+    if (!people || !opening || balance === 0) {
+      return null;
     }
     const [payer, receiver] =
       balance > 0 ? [people.other, people.me] : [people.me, people.other];
+    let steps = 1;
+    while (this.rows().has(idAfter(opening.id, steps))) {
+      steps++;
+    }
+    return {
+      id: idAfter(opening.id, steps),
+      payer: payer.id,
+      receiver: receiver.id,
+      amount: Math.abs(balance),
+    };
+  }
+
+  /**
+   * Records that a settlement, as shown, was paid; does nothing if the other
+   * phone's record of it arrived in the meantime.
+   */
+  public async settle(
+    { id, ...payment }: Settlement,
+    date: PlainDate,
+  ): Promise<void> {
     await this.write({
-      add: [
-        newRow<Payment>({
-          format: 1,
-          kind: 'payment',
-          payer: payer.id,
-          receiver: receiver.id,
-          amount: Math.abs(balance),
-          date,
-          created: Date.now(),
-        }),
+      edit: [
+        {
+          id,
+          apply: (current) =>
+            current ?? {
+              format: 1,
+              kind: 'payment',
+              ...payment,
+              date,
+              created: Date.now(),
+            },
+        },
       ],
     });
   }
@@ -214,20 +267,56 @@ export class Ledger {
     );
   }
 
+  /** The invite to this ledger; the first call makes it a shared one. */
+  public async share(invite: Invite): Promise<Invite> {
+    const stored = await this.database.share(invite);
+    this.currentInvite.set(stored);
+    this.channel.postMessage('changed');
+    return stored;
+  }
+
+  /** Puts a shared ledger in the place of everything on this phone. */
+  public async join(membership: Membership): Promise<void> {
+    this.showAll(await this.database.replace(membership));
+    this.channel.postMessage('changed');
+  }
+
+  /** For sync; see `SyncStore`. */
+  public async transact<T>(
+    step: (state: SyncState) => SyncStep<T>,
+  ): Promise<T> {
+    const { result, written } = await this.database.sync(step);
+    if (written.length) {
+      this.show(written);
+      this.channel.postMessage('changed');
+    }
+    return result;
+  }
+
   private live<K extends LiveRecord['kind']>(kind: K) {
     return [...this.rows().values()].filter((row) => isLive(row, kind));
   }
 
   private async write(changes: Changes): Promise<void> {
-    const written = await this.database.write(changes);
-    this.rows.update(
-      (rows) =>
-        new Map([...rows, ...written.map((row) => [row.id, row] as const)]),
-    );
+    this.show(await this.database.write(changes));
     if (changes.me !== undefined) {
       this.meId.set(changes.me);
     }
     this.channel.postMessage('changed');
+    this.ownChanges.next();
+  }
+
+  private show(written: readonly Row[]) {
+    this.rows.update(
+      (rows) =>
+        new Map([...rows, ...written.map((row) => [row.id, row] as const)]),
+    );
+  }
+
+  private showAll({ rows, me, invite }: Contents) {
+    this.rows.set(new Map(rows.map((row) => [row.id, row])));
+    this.meId.set(me);
+    this.currentInvite.set(invite);
   }
 }
 

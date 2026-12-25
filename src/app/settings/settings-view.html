@@ -1,4 +1,16 @@
 @if (people(); as both) {
+  @if (canShare) {
+    <section class="box" aria-label="Share with the other phone">
+      <p class="has-text-centered mb-3">
+        <span class="icon"><i class="fa-solid fa-link"></i></span>
+      </p>
+      <div class="mb-3">
+        <apezzi-share-link />
+      </div>
+      <apezzi-invite-field />
+    </section>
+  }
+
   <section class="box" aria-label="Names">
     <p class="has-text-centered mb-3">
       <span class="icon"><i class="fa-solid fa-user-group"></i></span>

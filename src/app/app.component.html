@@ -25,7 +25,11 @@
       </div>
     }
     @case ('ready') {
-      @if (people()) {
+      @if (joining(); as opened) {
+        <main>
+          <apezzi-join-view [invite]="opened.invite" />
+        </main>
+      } @else if (people()) {
         <nav class="bar" aria-label="Main">
           <a
             class="button"
@@ -38,6 +42,7 @@
           >
             <span class="icon"><i class="fa-solid fa-house"></i></span>
           </a>
+          <apezzi-sync-sign />
           <a
             class="button"
             routerLink="/settings"
@@ -59,6 +64,14 @@
           </p>
           <apezzi-people-form />
         </main>
+        @if (canShare) {
+          <aside class="box" aria-label="Join the other phone">
+            <p class="has-text-centered is-size-3 mb-4">
+              <span class="icon"><i class="fa-solid fa-link"></i></span>
+            </p>
+            <apezzi-invite-field />
+          </aside>
+        }
       }
     }
   }

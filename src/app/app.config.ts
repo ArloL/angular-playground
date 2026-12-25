@@ -7,10 +7,12 @@ import {
 } from '@angular/router';
 
 import { routes } from './app.routes';
+import { provideInviteAddress } from './sharing/invite-address';
 import { provideServiceWorker } from '@angular/service-worker';
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    provideInviteAddress(),
     provideRouter(
       routes,
       withHashLocation(),

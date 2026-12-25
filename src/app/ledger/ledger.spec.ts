@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
 import { TestBed } from '@angular/core/testing';
 import { IDBFactory } from 'fake-indexeddb';
+import { createInvite } from '../sync/invite';
+import { emptyJournal } from '../sync/sync-journal';
 import { Ledger } from './ledger';
 import { LedgerDatabase } from './ledger-database';
 import { newId, Row, Expense } from './records';
@@ -103,7 +105,7 @@ describe('Ledger', () => {
 
   it('settles the open balance, whoever owes', async () => {
     await ledger.addExpense(dinner(ledger));
-    await ledger.settle(ledger.balance(), '2026-03-02');
+    await ledger.settle(ledger.settlement()!, '2026-03-02');
     expect(ledger.balance()).toBe(0);
     const { me, other } = ledger.people()!;
     expect(ledger.entries()[0].current).toMatchObject({
@@ -115,7 +117,7 @@ describe('Ledger', () => {
 
     await ledger.addExpense({ ...dinner(ledger), payer: other.id });
     expect(ledger.balance()).toBe(-501);
-    await ledger.settle(ledger.balance(), '2026-03-02');
+    await ledger.settle(ledger.settlement()!, '2026-03-02');
     expect((await start()).balance()).toBe(0);
   });
 
@@ -187,6 +189,80 @@ describe('Ledger', () => {
     expect(
       exported.records.map((record: { kind: string }) => record.kind).sort(),
     ).toEqual(['expense', 'opening', 'person', 'person']);
+  });
+
+  it('opens the data of the version before sharing, and shares it', async () => {
+    globalThis.indexedDB = new IDBFactory();
+    const [robin, sam, opening, dinner] = [newId(), newId(), newId(), newId()];
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('apezzi', 1);
+      request.onerror = () => reject(request.error);
+      request.onupgradeneeded = () => {
+        const records = request.result.createObjectStore('records', {
+          keyPath: 'id',
+        });
+        const person = { format: 1, kind: 'person' };
+        records.put({ id: robin, current: { ...person, name: 'Robin' } });
+        records.put({ id: sam, current: { ...person, name: 'Sam' } });
+        const balance = { debtor: robin, amount: 1000 };
+        records.put({
+          id: opening,
+          current: { format: 1, kind: 'opening', balance },
+        });
+        records.put({
+          id: dinner,
+          current: {
+            format: 1,
+            kind: 'expense',
+            shares: { [robin]: 300, [sam]: 300 },
+            category: 'dining',
+            note: '',
+            date: '2026-03-01',
+            payer: robin,
+            created: 1,
+          },
+        });
+        request.result.createObjectStore('device').put(robin, 'me');
+      };
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+    });
+    const updated = await start();
+    expect(updated.invite()).toBeNull();
+    expect(updated.balance()).toBe(-700);
+    const invite = createInvite('https://app.example/sync.php');
+    await updated.share(invite);
+    const reloaded = await start();
+    expect(reloaded.invite()).toEqual(invite);
+    expect(reloaded.balance()).toBe(-700);
+    // A second invite, as from another tab, does not replace the first.
+    const second = createInvite('https://app.example/sync.php');
+    expect(await reloaded.share(second)).toEqual(invite);
+  });
+
+  it('stores records and journal together or not at all', async () => {
+    const { id } = ledger.people()!.me;
+    const journal = emptyJournal('space');
+    const renamed = { id, kind: 'person', format: 1, name: 'Samuel' };
+    const step = () => ({ records: [renamed], journal, result: 1 });
+    const put = vi
+      .spyOn(IDBObjectStore.prototype, 'put')
+      .mockImplementation(function (this: IDBObjectStore, value, key) {
+        if (key === 'journal') throw new DOMException('full');
+        return this.add(value, key);
+      });
+    await expect(ledger.transact(step)).rejects.toThrow('full');
+    put.mockRestore();
+    expect((await start()).people()!.me.current.name).toBe('Sam');
+
+    const reloaded = await start();
+    expect(await reloaded.transact(step)).toBe(1);
+    expect(reloaded.people()!.me.current.name).toBe('Samuel');
+    const state = await reloaded.transact((result) => ({ result }));
+    expect(state.journal).toEqual(journal);
+    expect(state.records.get(id)).toEqual(renamed);
   });
 
   it('makes ids of 128 random bits', () => {

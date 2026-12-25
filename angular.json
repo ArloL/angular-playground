@@ -78,7 +78,8 @@
           "defaultConfiguration": "development",
           "options": {
             "port": 58967,
-            "servePath": "/angular-playground/"
+            "servePath": "/angular-playground/",
+            "proxyConfig": "proxy.conf.mjs"
           }
         },
         "extract-i18n": {
