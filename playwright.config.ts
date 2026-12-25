@@ -14,7 +14,7 @@ export default defineConfig({
   projects: [
     {
       name: 'Mobile Chrome',
-      use: { ...devices['Pixel 5'] },
+      use: { ...devices['Pixel 5'], viewport: { width: 393, height: 851 } },
     },
   ],
   webServer: {
