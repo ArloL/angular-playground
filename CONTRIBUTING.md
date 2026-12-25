@@ -42,7 +42,7 @@ All interactive elements must have a `data-testid` attribute to support e2e test
 Playwright runs visual regression tests against a mobile viewport (Pixel 5). Tests live in the `e2e/` directory with baseline screenshots in `e2e/*.spec.ts-snapshots/`.
 
 - **CI:** The PR check workflow (`.github/workflows/pr-check.yaml`) installs Chromium, runs `npm run e2e`, and uploads the Playwright HTML report as an artifact on failure.
-- **Updating snapshots:** When a visual change is intentional, run `npm run e2e:update` locally on Linux to regenerate the baseline PNGs (snapshots are platform-specific). Commit the updated snapshots.
+- **Updating snapshots:** When a visual change is intentional, run `npm run e2e:update` locally on Linux to regenerate the baseline PNGs (snapshots are platform-specific). Without Linux, take the actual images from the `playwright-report` artifact of the failed PR check. Look at each before committing it.
 - **Config:** `playwright.config.ts` — uses the dev server on port 58967, single `Mobile Chrome` project.
 
 ## TypeScript

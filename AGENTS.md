@@ -14,12 +14,13 @@ IMPORTANT: Always run `npm test`, `npm run lint`, and `npm run format:check` aft
 
 ## Architecture
 
-- Angular 21 standalone PWA — **no NgModules**. All components use `standalone: true`.
+- Angular 22 standalone PWA — **no NgModules**. All components use `standalone: true`.
 - **Mobile-only UI.** Do not add styles or layouts for larger viewports.
-- **Icons only.** Use icons instead of text for buttons, labels, errors, and all UI elements. Do not use English text in the UI.
-- Custom signal-based stores in `services/store.ts` (no NgRx). Stores simulate network latency and can throw `NetworkError`.
-- Every store call (`save`, `findById`, `findByEmail`, etc.) MUST be wrapped in `try/catch` — all operations go through `NetworkSimulation`.
-- Async data loading uses Angular `resource()`. Show `<progress>` while loading, show error + retry on failure.
+- **Icons only.** Use icons instead of text for buttons, labels, errors, and all UI elements. Do not use English text in the UI; names, amounts and dates are text. Every icon that carries meaning needs an `aria-label`.
+- All data is in `Ledger` (`src/app/ledger/ledger.ts`): signals to read, async methods to write, IndexedDB behind it. No server yet.
+- Every `Ledger` write MUST be wrapped in `try/catch`. On failure show `<apezzi-save-error>` and keep what was entered.
+- Money is integer cents, days are `YYYY-MM-DD` text. Never use floats or `Date` for either.
+- Record fields are merged one by one once sync exists. Values that must change together belong in one field.
 - Bulma v1.0.4 CSS framework via SCSS.
 
 ## Code style
