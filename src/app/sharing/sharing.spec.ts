@@ -12,7 +12,7 @@ import { AppComponent } from '../app.component';
 import { routes } from '../app.routes';
 import { Ledger } from '../ledger/ledger';
 import { LedgerDatabase } from '../ledger/ledger-database';
-import { createInvite, inviteLink, parseInvite } from '../sync/invite';
+import { createInvite, Invite, inviteLink, parseInvite } from '../sync/invite';
 import { SyncStatus } from '../sync/sync-client';
 import { FakeServer } from '../sync/testing/fake-server';
 import { SharedLedger } from './shared-ledger';
@@ -181,6 +181,55 @@ describe('Sharing', () => {
     await phone.click('leave-button');
     expect(phone.ledger.people()).toBeNull();
     expect(phone.ledger.invite()).toBeNull();
+  });
+
+  describe('when both phones have shared', () => {
+    const [lower, higher] = ['A', 'z'].map((start) => {
+      const server = new URL('sync.php', document.baseURI).href;
+      const invite = createInvite(server);
+      return { ...invite, space: start + invite.space.slice(1) };
+    });
+
+    /** Shared before it was closed; then the link to `other` arrives. */
+    async function sharer(own: Invite, other: Invite) {
+      const phone = new Phone();
+      await phone.start();
+      await phone.ledger.savePeople(['Robin', 'Sam'], 0);
+      await phone.ledger.share(own);
+      await phone.settled();
+      await phone.start();
+      phone.sharing.open(inviteLink(document.baseURI, other));
+      await phone.settled();
+      return phone;
+    }
+
+    it('sends both to the same ledger', async () => {
+      const first = await sharer(lower, higher);
+      expect(first.all('crossed').length).toBe(1);
+      expect(first.all('join-as-button').length).toBe(0);
+      await first.click('leave-button');
+      expect(first.ledger.invite()?.space).toBe(lower.space);
+
+      const second = await sharer(higher, lower);
+      expect(second.all('crossed').length).toBe(0);
+      await second.click('join-as-button');
+      expect(second.ledger.invite()?.space).toBe(lower.space);
+    });
+
+    it('says so without a connection as well', async () => {
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+      const phone = await sharer(lower, higher);
+      expect(phone.all('crossed').length).toBe(1);
+      expect(phone.all('share-button').length).toBe(1);
+    });
+
+    it('still joins the other one if told to', async () => {
+      await sharer(higher, lower);
+      const phone = await sharer(lower, higher);
+      await phone.click('join-anyway-button');
+      await phone.click('join-as-button');
+      expect(phone.ledger.invite()?.space).toBe(higher.space);
+    });
   });
 
   describe('in a window left open while another one joins', () => {
