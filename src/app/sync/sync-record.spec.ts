@@ -4,9 +4,13 @@ import { expense, newId } from './testing/fake-device';
 describe('sync records', () => {
   it('travel without their id and get it back', () => {
     const record = expense(newId(), { future: ['kept'] });
-    const text = serializeRecord(record);
+    const text = serializeRecord(record, ['m']);
     expect(text).not.toContain(record.id);
-    expect(parseRecord(record.id, text)).toEqual({ type: 'record', record });
+    expect(parseRecord(record.id, text)).toEqual({
+      type: 'record',
+      record,
+      marks: ['m'],
+    });
   });
 
   it('are told apart from newer and broken ones', () => {

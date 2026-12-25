@@ -11,17 +11,28 @@ export interface SyncRecord {
   readonly kind: string;
   readonly format: number;
   readonly deleted?: true;
+  /** `marks` is taken: it is sync's own when a record travels. */
   readonly [field: string]: unknown;
 }
 
 export type ParsedRecord =
-  | { readonly type: 'record'; readonly record: SyncRecord }
+  | {
+      readonly type: 'record';
+      readonly record: SyncRecord;
+      readonly marks: readonly string[];
+    }
   | { readonly type: 'newer'; readonly format: number }
   | { readonly type: 'unreadable' };
 
-/** The id stays out: it travels beside the blob, which is bound to it. */
-export function serializeRecord(record: SyncRecord): string {
-  return JSON.stringify({ ...record, id: undefined });
+/**
+ * The id stays out: it travels beside the blob, which is bound to it. For
+ * `marks` see JournalEntry.
+ */
+export function serializeRecord(
+  record: SyncRecord,
+  marks: readonly string[],
+): string {
+  return JSON.stringify({ ...record, id: undefined, marks });
 }
 
 export function parseRecord(id: string, text: string): ParsedRecord {
@@ -44,7 +55,12 @@ export function parseRecord(id: string, text: string): ParsedRecord {
   if (typeof kind !== 'string') {
     return { type: 'unreadable' };
   }
-  return { type: 'record', record: { ...value, id, kind, format } };
+  const { marks, ...fields } = value as { marks?: unknown };
+  return {
+    type: 'record',
+    record: { ...fields, id, kind, format },
+    marks: Array.isArray(marks) ? marks : [],
+  };
 }
 
 /** Deep equality as JSON sees it: key order and undefined fields don't count. */
