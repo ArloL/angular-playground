@@ -1,10 +1,17 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ConfirmDialog } from '../confirm/confirm-dialog';
 import { categoryOf } from '../ledger/categories';
 import { Ledger } from '../ledger/ledger';
 import { MoneyPipe } from '../ledger/money-pipe';
-import { isLive, RecordId, totalOf } from '../ledger/records';
+import { Expense, isLive, RecordId, Row, totalOf } from '../ledger/records';
 import { ExpenseForm } from './expense-form';
 
 @Component({
@@ -21,11 +28,20 @@ export class ExpenseEdit {
   protected totalOf = totalOf;
   protected categoryOf = categoryOf;
   protected people = this.ledger.people;
-  protected expense = computed(() => {
+  private live = computed(() => {
     const entry = this.ledger.entries().find(({ id }) => id === this.id());
     return entry && isLive(entry, 'expense') ? entry : null;
   });
+  /** Stays when the other phone deletes it, so that the form does too. */
+  protected expense = linkedSignal<Row<Expense> | null, Row<Expense> | null>({
+    source: this.live,
+    computation: (live, previous) =>
+      live ?? (previous?.value?.id === this.id() ? previous.value : null),
+  });
   protected confirming = signal(false);
+  protected gone = computed(
+    () => this.expense() !== null && !this.live() && !this.confirming(),
+  );
 
   protected delete = async () => {
     const expense = this.expense();

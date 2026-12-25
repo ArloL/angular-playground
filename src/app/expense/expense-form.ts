@@ -30,6 +30,8 @@ export class ExpenseForm implements OnInit {
 
   public readonly people = input.required<People>();
   public readonly expense = input<Row<Expense> | null>(null);
+  /** It was deleted on the other phone: what was typed stays, but can't be saved. */
+  public readonly gone = input(false);
   public readonly saved = output<void>();
 
   protected categories = CATEGORIES;

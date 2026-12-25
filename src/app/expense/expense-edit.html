@@ -1,17 +1,24 @@
 @let row = expense();
 @let both = people();
 @if (row && both) {
-  <apezzi-expense-form [people]="both" [expense]="row" (saved)="goHome()" />
+  <apezzi-expense-form
+    [people]="both"
+    [expense]="row"
+    [gone]="gone()"
+    (saved)="goHome()"
+  />
 
-  <button
-    type="button"
-    class="button is-danger is-outlined is-fullwidth mt-6"
-    aria-label="Delete expense"
-    (click)="confirming.set(true)"
-    data-testid="delete-button"
-  >
-    <span class="icon"><i class="fa-solid fa-trash"></i></span>
-  </button>
+  @if (!gone()) {
+    <button
+      type="button"
+      class="button is-danger is-outlined is-fullwidth mt-6"
+      aria-label="Delete expense"
+      (click)="confirming.set(true)"
+      data-testid="delete-button"
+    >
+      <span class="icon"><i class="fa-solid fa-trash"></i></span>
+    </button>
+  }
 
   @if (confirming()) {
     <apezzi-confirm-dialog

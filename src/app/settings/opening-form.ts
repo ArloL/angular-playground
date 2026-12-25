@@ -1,11 +1,4 @@
-import {
-  Component,
-  computed,
-  inject,
-  input,
-  OnInit,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { SaveError } from '../confirm/save-error';
 import { DoneKey } from '../input/done-key';
 import { Ledger, People } from '../ledger/ledger';
@@ -21,15 +14,27 @@ import { Standing } from '../payment/standing';
   templateUrl: './opening-form.html',
   styleUrl: './opening-form.scss',
 })
-export class OpeningForm implements OnInit {
+export class OpeningForm {
   private ledger = inject(Ledger);
 
   public readonly people = input.required<People>();
 
   protected persons = computed(() => [this.people().me, this.people().other]);
-  protected amountText = signal('');
+  private stored = computed(() => {
+    const balance = this.ledger.opening()?.current.balance;
+    return balance?.amount ? balance : null;
+  });
+  /** These two are null until entered, so that a change elsewhere shows. */
+  protected typedAmount = signal<string | null>(null);
+  protected chosenDebtor = signal<RecordId | null>(null);
+  protected amountText = computed(() => {
+    const amount = this.stored()?.amount;
+    return this.typedAmount() ?? (amount ? formatInput(amount) : '');
+  });
   /** Null until chosen: a preselected direction is easily overlooked. */
-  protected debtor = signal<RecordId | null>(null);
+  protected debtor = computed(
+    () => this.chosenDebtor() ?? this.stored()?.debtor ?? null,
+  );
   protected saving = signal(false);
   protected failed = signal(false);
 
@@ -57,14 +62,6 @@ export class OpeningForm implements OnInit {
     );
   });
 
-  public ngOnInit() {
-    const balance = this.ledger.opening()?.current.balance;
-    if (balance?.amount) {
-      this.debtor.set(balance.debtor);
-      this.amountText.set(formatInput(balance.amount));
-    }
-  }
-
   protected async save() {
     const amount = this.amount();
     if (amount === null || !this.savable() || this.saving()) return;
@@ -73,6 +70,8 @@ export class OpeningForm implements OnInit {
     try {
       const debtor = this.debtor() ?? this.people().me.id;
       await this.ledger.saveOpening({ debtor, amount });
+      this.typedAmount.set(null);
+      this.chosenDebtor.set(null);
     } catch (error) {
       console.error(error);
       this.failed.set(true);

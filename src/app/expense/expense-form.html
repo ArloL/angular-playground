@@ -150,6 +150,21 @@
     </p>
   }
 
+  @if (gone()) {
+    <div
+      class="notification is-danger has-text-centered"
+      role="alert"
+      data-testid="expense-gone"
+    >
+      <span class="icon" role="img" aria-label="Deleted on the other phone">
+        <i class="fa-solid fa-user"></i>
+      </span>
+      <span class="icon" aria-hidden="true">
+        <i class="fa-solid fa-trash"></i>
+      </span>
+    </div>
+  }
+
   @if (failed()) {
     <apezzi-save-error />
   }
@@ -158,7 +173,7 @@
     type="button"
     class="button is-primary is-fullwidth"
     [class.is-loading]="saving()"
-    [disabled]="!valid() || saving()"
+    [disabled]="!valid() || saving() || gone()"
     [attr.aria-label]="expense() ? 'Save expense' : 'Add expense'"
     (click)="save()"
     data-testid="save-expense-button"
