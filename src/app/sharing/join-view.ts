@@ -1,9 +1,11 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -14,18 +16,28 @@ import { Person, Row } from '../ledger/records';
 import { Standing } from '../payment/standing';
 import { Invite } from '../sync/invite';
 import { SharedLedger } from './shared-ledger';
+import { ShareLink } from './share-link';
 import { Sharing } from './sharing';
 import { signOf } from './sync-sign';
 
 /** Asks which of the two people I am, and takes over the shared ledger. */
 @Component({
   selector: 'apezzi-join-view',
-  imports: [ConfirmDialog, SaveError, Standing],
+  imports: [ConfirmDialog, NgTemplateOutlet, SaveError, ShareLink, Standing],
   templateUrl: './join-view.html',
   styles: `
+    .way {
+      align-items: center;
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+      max-width: 100%;
+    }
+
     .name {
       overflow: hidden;
       text-overflow: ellipsis;
+      white-space: nowrap;
     }
   `,
 })
@@ -38,6 +50,22 @@ export class JoinView {
   public readonly invite = input.required<Invite | null>();
 
   protected shared = signal<SharedLedger | null>(null);
+  protected people = this.ledger.people;
+  /** For this invite, whatever `crossed` says. */
+  protected insisting = linkedSignal({
+    source: this.invite,
+    computation: () => false,
+  });
+  /**
+   * This phone has shared too. If each followed the other's link, they would
+   * swap ledgers and never meet; so only the higher space gives way unasked.
+   * Both phones find the same one, without a connection.
+   */
+  protected crossed = computed(() => {
+    const own = this.ledger.invite()?.space;
+    const other = this.invite()?.space;
+    return !!own && !!other && own < other && !this.insisting();
+  });
   protected own = {
     count: computed(() => this.ledger.entries().length),
     balance: this.ledger.balance,
@@ -52,7 +80,11 @@ export class JoinView {
     const status = this.shared()?.status();
     if (!status) return null;
     return status.state === 'synced' && !status.held && !status.unreadable
-      ? { icon: 'fa-hourglass-half', label: 'Nothing shared yet', tone: '' }
+      ? {
+          icon: 'fa-hourglass-half',
+          label: 'Nothing here yet, open the app on the other phone',
+          tone: '',
+        }
       : signOf(status);
   });
   /** Who I would be, while asking. */

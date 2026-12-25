@@ -245,6 +245,43 @@ test('a pasted link replaces own expenses only after asking', async ({
   await expect(robin.getByTestId('expense-link')).toHaveCount(1);
 });
 
+test('two phones that both shared end up in one ledger', async ({
+  robin,
+  sam,
+}) => {
+  test.slow();
+  const phones = [robin, sam];
+  await enterNames(robin, 'Robin', 'Sam');
+  await enterNames(sam, 'Sam', 'Robin');
+  const links = [await share(robin), await share(sam)];
+
+  await test.step('each opens the link of the other', async () => {
+    for (const [index, page] of phones.entries()) {
+      await page.getByTestId('nav-settings').click();
+      await page.getByTestId('invite-input').fill(links[1 - index]);
+      await expect(page.getByTestId('join-view')).toBeVisible();
+    }
+  });
+
+  // Which of them stays depends on the random spaces.
+  const robinStays = await robin.getByTestId('crossed').isVisible();
+  const [stays, moves] = robinStays ? [robin, sam] : [sam, robin];
+  await expect(stays.getByTestId('crossed')).toBeVisible();
+  await expect(stays.getByTestId('join-as-button')).toHaveCount(0);
+  await stays.reload();
+  await stays.getByTestId('nav-home').click();
+  await moves
+    .getByTestId('join-as-button')
+    .filter({ hasText: robinStays ? 'Sam' : 'Robin' })
+    .click();
+  await expect(moves.getByTestId('balance')).toBeVisible();
+
+  await addExpense(robin, '10', 'Bread');
+  await addExpense(sam, '20', 'Milk');
+  await expect(entry(robin, 'Milk')).toBeVisible(ARRIVES);
+  await expect(entry(sam, 'Bread')).toBeVisible(ARRIVES);
+});
+
 test('an expense half typed while a second window joins', async ({
   robin,
   sam,
