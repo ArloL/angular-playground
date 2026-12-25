@@ -37,6 +37,8 @@ export interface Changes {
     readonly apply: (current: LedgerRecord | undefined) => LedgerRecord;
   }[];
   readonly me?: RecordId;
+  /** Refused unless these are stored: joining may just have replaced them. */
+  readonly needs?: readonly RecordId[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -122,7 +124,12 @@ export class LedgerDatabase {
   }
 
   /** Writes all changes or none and returns the rows written. */
-  public write({ add = [], edit = [], me }: Changes): Promise<Row[]> {
+  public write({
+    add = [],
+    edit = [],
+    needs = [],
+    me,
+  }: Changes): Promise<Row[]> {
     return this.transact('readwrite', (transaction, refuse) => {
       const records = transaction.objectStore(RECORDS);
       const written: Row[] = [];
@@ -130,6 +137,14 @@ export class LedgerDatabase {
         records.put(row);
         written.push(row);
       };
+      for (const id of needs) {
+        const found = records.count(id);
+        found.onsuccess = () => {
+          if (!found.result) {
+            refuse(new Error('The ledger was replaced'));
+          }
+        };
+      }
       add.forEach(put);
       for (const { id, apply } of edit) {
         const stored: IDBRequest<Row | undefined> = records.get(id);

@@ -244,3 +244,28 @@ test('a pasted link replaces own expenses only after asking', async ({
   await robin.waitForTimeout(6_000);
   await expect(robin.getByTestId('expense-link')).toHaveCount(1);
 });
+
+test('an expense half typed while a second window joins', async ({
+  robin,
+  sam,
+}) => {
+  test.slow();
+  await enterNames(robin, 'Robin', 'Sam');
+  const link = await share(robin);
+  await enterNames(sam, 'Sam', 'Robin');
+  await sam.getByTestId('amount-input').fill('30');
+  await sam.getByTestId('note-input').fill('Cheese');
+  await sam.getByTestId('payer-button').filter({ hasText: 'Robin' }).click();
+
+  const window = await sam.context().newPage();
+  await window.goto(link);
+  await window.getByTestId('join-as-button').filter({ hasText: 'Sam' }).click();
+  await expect(window.getByTestId('balance')).toBeVisible();
+
+  await expect(
+    sam.getByTestId('payer-button').filter({ hasText: 'Robin' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await sam.getByTestId('save-expense-button').click();
+  await expect(entry(robin, 'Cheese')).toContainText('+15.00', ARRIVES);
+  await expect(entry(sam, 'Cheese')).toContainText('−15.00');
+});

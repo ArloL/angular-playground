@@ -1,14 +1,21 @@
 import 'fake-indexeddb/auto';
+import { Injector } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import {
+  provideRouter,
+  Router,
+  withComponentInputBinding,
+} from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { IDBFactory } from 'fake-indexeddb';
 import { AppComponent } from '../app.component';
+import { routes } from '../app.routes';
 import { Ledger } from '../ledger/ledger';
 import { LedgerDatabase } from '../ledger/ledger-database';
 import { createInvite, inviteLink, parseInvite } from '../sync/invite';
 import { SyncStatus } from '../sync/sync-client';
 import { FakeServer } from '../sync/testing/fake-server';
+import { SharedLedger } from './shared-ledger';
 import { Sharing } from './sharing';
 import { signOf } from './sync-sign';
 
@@ -23,7 +30,7 @@ class Phone {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
+        provideRouter(routes, withComponentInputBinding()),
         provideServiceWorker('', { enabled: false }),
       ],
     });
@@ -52,11 +59,29 @@ class Phone {
     await this.settled();
   }
 
-  public async paste(text: string) {
-    const [field] = this.all<HTMLInputElement>('invite-input');
+  public async fill(testId: string, text: string, index = 0) {
+    const field = this.all<HTMLInputElement>(testId)[index];
     field.value = text;
     field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('change'));
     await this.settled();
+  }
+
+  public async paste(text: string) {
+    await this.fill('invite-input', text);
+  }
+
+  /** What a second window of the same browser does. */
+  public async inOtherWindow(work: (ledger: Ledger) => Promise<void>) {
+    const other = Injector.create({
+      providers: [{ provide: Ledger }, { provide: LedgerDatabase }],
+      parent: TestBed.inject(Injector),
+    });
+    const ledger = other.get(Ledger);
+    await ledger.load();
+    await work(ledger);
+    await this.settled();
+    other.destroy();
   }
 
   /** Keys, requests and IndexedDB answer in tasks Angular does not wait for. */
@@ -156,6 +181,77 @@ describe('Sharing', () => {
     await phone.click('leave-button');
     expect(phone.ledger.people()).toBeNull();
     expect(phone.ledger.invite()).toBeNull();
+  });
+
+  describe('in a window left open while another one joins', () => {
+    async function joinElsewhere(phone: Phone, link: string) {
+      const shared = new SharedLedger(parseInvite(link)!);
+      await vi.waitUntil(() => shared.people());
+      const me = shared.people()!.find((p) => p.current.name === 'Sam')!;
+      await phone.inOtherWindow((ledger) =>
+        ledger.join(shared.membership(me.id)),
+      );
+      shared.stop();
+    }
+
+    async function halfTyped() {
+      const link = await sharedByRobin();
+      const phone = new Phone();
+      await phone.start();
+      await phone.ledger.savePeople(['Sam', 'Robin'], 0);
+      await TestBed.inject(Router).navigate(['/']);
+      await phone.settled();
+      return { link, phone };
+    }
+
+    it('keeps what was typed, for the people there are now', async () => {
+      const { link, phone } = await halfTyped();
+      await phone.fill('amount-input', '30');
+      await phone.fill('note-input', 'Cheese');
+      await phone.click('payer-button', 1);
+      await phone.click('split-exact-button');
+      await phone.fill('share-input', '10');
+      await joinElsewhere(phone, link);
+
+      const pressed = phone
+        .all('payer-button')
+        .map((button) => button.getAttribute('aria-pressed'));
+      expect(pressed).toEqual(['false', 'true']);
+      await phone.click('save-expense-button');
+      const { me, other } = phone.ledger.people()!;
+      expect(phone.ledger.entries()[0].current).toMatchObject({
+        note: 'Cheese',
+        payer: other.id,
+        shares: { [me.id]: 1000, [other.id]: 2000 },
+      });
+    });
+
+    it('keeps the chosen debtor of the starting balance', async () => {
+      const { link, phone } = await halfTyped();
+      await TestBed.inject(Router).navigate(['/settings']);
+      await phone.settled();
+      await phone.fill('opening-input', '7');
+      await phone.click('debtor-button', 1);
+      await joinElsewhere(phone, link);
+      await phone.click('save-opening-button');
+      expect(phone.ledger.opening()!.current.balance).toEqual({
+        debtor: phone.ledger.people()!.other.id,
+        amount: 700,
+      });
+    });
+
+    it('refuses a payment between people who are gone', async () => {
+      const { link, phone } = await halfTyped();
+      await phone.addExpense(500);
+      await phone.settled();
+      await phone.click('settle-button');
+      await joinElsewhere(phone, link);
+      const before = phone.ledger.entries().length;
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      await phone.click('confirm-button');
+      expect(phone.ledger.entries().length).toBe(before);
+      expect(phone.all('save-error').length).toBe(1);
+    });
   });
 
   it('waits while nothing has been shared yet', async () => {

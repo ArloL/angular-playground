@@ -10,6 +10,7 @@ import {
 import { SaveError } from '../confirm/save-error';
 import { DoneKey } from '../input/done-key';
 import { CATEGORIES } from '../ledger/categories';
+import { chosenPerson } from '../ledger/chosen-person';
 import { Ledger, People } from '../ledger/ledger';
 import { formatInput, parseCents, splitInHalf } from '../ledger/money';
 import { MoneyPipe } from '../ledger/money-pipe';
@@ -52,14 +53,14 @@ export class ExpenseForm implements OnInit {
   /** Null follows the current day. */
   private chosenDate = signal<PlainDate | null>(null);
   protected date = computed(() => this.chosenDate() ?? this.today.date());
-  protected chosenPayer = signal<RecordId | null>(null);
-  protected payer = computed(() => this.chosenPayer() ?? this.people().me.id);
+  protected chosenPayer = chosenPerson(this.people);
+  protected payer = computed(() => (this.chosenPayer() ?? this.people().me).id);
   protected exact = signal(false);
   /**
    * The share that was typed or stored; the other person bears the rest of the
    * `total` it was meant for. With another total neither share counts any more.
    */
-  private chosenShare = signal<ChosenShare | null>(null);
+  private chosenShare = chosenPerson<ChosenShare>(this.people);
   /** The expense as this form was filled from it. */
   private before: Row<Expense> | null = null;
 
@@ -131,7 +132,7 @@ export class ExpenseForm implements OnInit {
     this.category.set(expense.category);
     this.note.set(expense.note);
     this.chosenDate.set(expense.date);
-    this.chosenPayer.set(expense.payer);
+    this.chosenPayer.set({ id: expense.payer });
     if (expense.shares[expense.payer] !== splitInHalf(amount).payer) {
       this.exact.set(true);
       const { id } = this.people().me;

@@ -63,7 +63,7 @@
         class="button"
         [class.is-primary]="payer() === person.id"
         [attr.aria-pressed]="payer() === person.id"
-        (click)="chosenPayer.set(person.id)"
+        (click)="chosenPayer.set(person)"
         data-testid="payer-button"
       >
         <span class="name">{{ person.current.name }}</span>

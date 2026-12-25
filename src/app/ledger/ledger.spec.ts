@@ -103,6 +103,18 @@ describe('Ledger', () => {
     expect((await start()).entries()).toEqual([]);
   });
 
+  it('refuses an expense of people who are not in it', async () => {
+    const fields = dinner(ledger);
+    globalThis.indexedDB = new IDBFactory();
+    const other = await start();
+    await other.savePeople(['Robin', 'Sam'], 1);
+    await expect(other.addExpense(fields)).rejects.toThrow();
+    await expect(
+      other.addExpense({ ...dinner(other), payer: fields.payer }),
+    ).rejects.toThrow();
+    expect((await start()).entries()).toEqual([]);
+  });
+
   it('settles the open balance, whoever owes', async () => {
     await ledger.addExpense(dinner(ledger));
     await ledger.settle(ledger.settlement()!, '2026-03-02');

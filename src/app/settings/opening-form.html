@@ -25,7 +25,7 @@
         [class.is-danger]="debtor() === person.id"
         [attr.aria-pressed]="debtor() === person.id"
         [attr.aria-label]="person.current.name + ' owes'"
-        (click)="chosenDebtor.set(person.id)"
+        (click)="chosenDebtor.set(person)"
         data-testid="debtor-button"
       >
         <span class="name">{{ person.current.name }}</span>
