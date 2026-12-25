@@ -1,37 +1,152 @@
-import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { SwUpdate } from '@angular/service-worker';
+import 'fake-indexeddb/auto';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { provideServiceWorker } from '@angular/service-worker';
+import { IDBFactory } from 'fake-indexeddb';
 import { AppComponent } from './app.component';
+import { routes } from './app.routes';
+import { Ledger } from './ledger/ledger';
+
+function failWrites() {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  return vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+}
 
 describe('AppComponent', () => {
+  let fixture: ComponentFixture<AppComponent>;
+
+  function all<T extends HTMLElement>(testId: string): T[] {
+    return [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<T>(
+        `[data-testid="${testId}"]`,
+      ),
+    ];
+  }
+
+  async function type(testId: string, text: string, index = 0) {
+    const input = all<HTMLInputElement>(testId)[index];
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  async function click(testId: string, index = 0) {
+    all(testId)[index].click();
+    await settled();
+  }
+
+  /** IndexedDB answers in tasks that Angular does not wait for. */
+  async function settled() {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    await fixture.whenStable();
+  }
+
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [AppComponent],
+    globalThis.indexedDB = new IDBFactory();
+    TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
-        {
-          provide: SwUpdate,
-          useValue: {
-            isEnabled: false,
-            checkForUpdate: () => Promise.resolve(false),
-            activateUpdate: () => Promise.resolve(true),
-          },
-        },
+        provideRouter(routes),
+        provideServiceWorker('', { enabled: false }),
       ],
-    }).compileComponents();
+    });
+    fixture = TestBed.createComponent(AppComponent);
+    TestBed.inject(Router).initialNavigation();
+    await settled();
   });
 
-  it('should create the app', async () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    await fixture.whenStable();
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
+  afterEach(() => vi.restoreAllMocks());
+
+  async function enterNames() {
+    await type('name-input', 'Robin');
+    await type('name-input', 'Sam', 1);
+    await click('save-people-button');
+  }
+
+  it('asks for two different names first', async () => {
+    const save = () => all<HTMLButtonElement>('save-people-button')[0];
+    expect(save().disabled).toBe(true);
+    await type('name-input', 'Robin');
+    await type('name-input', ' Robin ', 1);
+    expect(save().disabled).toBe(true);
+    await type('name-input', 'Sam', 1);
+    await click('me-button', 1);
+    await click('save-people-button');
+    expect(all('amount-input').length).toBe(1);
+    expect(TestBed.inject(Ledger).people()?.me.current.name).toBe('Sam');
   });
 
-  it('should render title', async () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('nav .fa-house')).toBeTruthy();
+  it('keeps the names when they cannot be saved', async () => {
+    const put = failWrites();
+    await enterNames();
+    expect(all('save-error').length).toBe(1);
+    expect(all<HTMLInputElement>('name-input')[1].value).toBe('Sam');
+    put.mockRestore();
+    await click('save-people-button');
+    expect(all('amount-input').length).toBe(1);
+  });
+
+  it('adds an expense and clears the form', async () => {
+    await enterNames();
+    await type('amount-input', '10,01');
+    await click('save-expense-button');
+    const ledger = TestBed.inject(Ledger);
+    const { me, other } = ledger.people()!;
+    expect(ledger.entries()[0].current).toMatchObject({
+      shares: { [me.id]: 501, [other.id]: 500 },
+      payer: me.id,
+    });
+    expect(all<HTMLInputElement>('amount-input')[0].value).toBe('');
+    expect(all('expense-link').length).toBe(1);
+  });
+
+  it('shows a failed save and keeps what was entered', async () => {
+    await enterNames();
+    await type('amount-input', '12.50');
+    await type('note-input', 'Cinema');
+    const put = failWrites();
+    await click('save-expense-button');
+    expect(all('save-error').length).toBe(1);
+    expect(all<HTMLInputElement>('amount-input')[0].value).toBe('12.50');
+    expect(all<HTMLInputElement>('note-input')[0].value).toBe('Cinema');
+    expect(all('expense-link').length).toBe(0);
+
+    put.mockRestore();
+    await click('save-expense-button');
+    expect(all('save-error').length).toBe(0);
+    expect(all('expense-link').length).toBe(1);
+  });
+
+  it('fills the other share so that both add up', async () => {
+    await enterNames();
+    await type('amount-input', '20');
+    await click('split-exact-button');
+    const shares = () =>
+      all<HTMLInputElement>('share-input').map(({ value }) => value);
+    expect(shares()).toEqual(['10.00', '10.00']);
+    await type('share-input', '3,50');
+    expect(shares()).toEqual(['3,50', '16.50']);
+    await type('share-input', '20', 1);
+    expect(shares()).toEqual(['0.00', '20']);
+    await type('amount-input', '25');
+    expect(shares()).toEqual(['5.00', '20']);
+
+    const save = () => all<HTMLButtonElement>('save-expense-button')[0];
+    await type('share-input', '25.01', 1);
+    expect(save().disabled).toBe(true);
+    await type('share-input', '25', 1);
+    await click('save-expense-button');
+    expect(TestBed.inject(Ledger).balance()).toBe(2500);
+  });
+
+  it('refuses amounts of zero and unclear ones', async () => {
+    await enterNames();
+    for (const text of ['', '0', '1.234', 'x']) {
+      await type('amount-input', text);
+      expect(all<HTMLButtonElement>('save-expense-button')[0].disabled).toBe(
+        true,
+      );
+    }
   });
 });

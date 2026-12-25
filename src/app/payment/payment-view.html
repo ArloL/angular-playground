@@ -1,0 +1,43 @@
+@if (payment(); as row) {
+  <div class="box has-text-centered">
+    <p>
+      <span class="icon"><i class="fa-solid fa-handshake"></i></span>
+    </p>
+    <apezzi-transfer [from]="row.current.payer" />
+    <p class="is-size-4">{{ row.current.amount | money }}</p>
+    <p class="has-text-grey-light">{{ day() }}</p>
+  </div>
+
+  <button
+    type="button"
+    class="button is-danger is-outlined is-fullwidth mt-6"
+    aria-label="Delete payment"
+    (click)="confirming.set(true)"
+    data-testid="delete-button"
+  >
+    <span class="icon"><i class="fa-solid fa-trash"></i></span>
+  </button>
+
+  @if (confirming()) {
+    <apezzi-confirm-dialog
+      label="Delete payment"
+      icon="fa-trash"
+      tone="is-danger"
+      [action]="delete"
+      (done)="goHome()"
+      (dismissed)="confirming.set(false)"
+    >
+      <apezzi-transfer [from]="row.current.payer" />
+      <p class="is-size-4">{{ row.current.amount | money }}</p>
+    </apezzi-confirm-dialog>
+  }
+} @else {
+  <a
+    class="button is-fullwidth"
+    routerLink="/"
+    aria-label="Payment not found, go home"
+    data-testid="not-found-link"
+  >
+    <span class="icon"><i class="fa-solid fa-link-slash"></i></span>
+  </a>
+}

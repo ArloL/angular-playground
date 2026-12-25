@@ -1,0 +1,157 @@
+<form (submit)="save($event)">
+  <div class="field has-addons">
+    <div class="control is-expanded">
+      <input
+        class="input is-large has-text-right"
+        [class.is-danger]="amountUnclear()"
+        type="text"
+        inputmode="decimal"
+        enterkeyhint="done"
+        autocomplete="off"
+        aria-label="Amount"
+        [attr.aria-invalid]="amountUnclear()"
+        [placeholder]="0 | money"
+        [value]="amountText()"
+        (input)="amountText.set($event.target.value)"
+        data-testid="amount-input"
+      />
+    </div>
+  </div>
+
+  <div class="categories mb-3" role="group" aria-label="Category">
+    @for (option of categories; track option.key) {
+      <button
+        type="button"
+        class="button"
+        [class.is-primary]="category() === option.key"
+        [attr.aria-pressed]="category() === option.key"
+        [attr.aria-label]="option.label"
+        [title]="option.label"
+        (click)="category.set(option.key)"
+        [attr.data-testid]="'category-' + option.key + '-button'"
+      >
+        <span class="icon"><i [class]="'fa-solid ' + option.icon"></i></span>
+      </button>
+    }
+  </div>
+
+  <div class="field">
+    <div class="control">
+      <input
+        class="input"
+        type="text"
+        enterkeyhint="done"
+        autocomplete="off"
+        maxlength="200"
+        aria-label="Note"
+        placeholder="…"
+        [value]="note()"
+        (input)="note.set($event.target.value)"
+        data-testid="note-input"
+      />
+    </div>
+  </div>
+
+  <div class="row mb-3" role="group" aria-label="Paid by">
+    <span class="icon" aria-hidden="true">
+      <i class="fa-solid fa-wallet"></i>
+    </span>
+    @for (person of persons(); track person.id) {
+      <button
+        type="button"
+        class="button"
+        [class.is-primary]="payer() === person.id"
+        [attr.aria-pressed]="payer() === person.id"
+        (click)="chosenPayer.set(person.id)"
+        data-testid="payer-button"
+      >
+        <span class="name">{{ person.current.name }}</span>
+      </button>
+    }
+  </div>
+
+  <div class="row mb-3">
+    <span class="icon" aria-hidden="true">
+      <i class="fa-solid fa-calendar-day"></i>
+    </span>
+    <input
+      class="input"
+      type="date"
+      aria-label="Date"
+      [value]="date()"
+      (change)="chooseDate($event.target.value)"
+      data-testid="date-input"
+    />
+  </div>
+
+  <div class="row mb-3" role="group" aria-label="Split">
+    <span class="icon" aria-hidden="true">
+      <i class="fa-solid fa-user-group"></i>
+    </span>
+    <button
+      type="button"
+      class="button"
+      [class.is-primary]="!exact()"
+      [attr.aria-pressed]="!exact()"
+      aria-label="Half and half"
+      title="Half and half"
+      (click)="chooseSplit(false)"
+      data-testid="split-half-button"
+    >
+      <span class="icon"><i class="fa-solid fa-circle-half-stroke"></i></span>
+    </button>
+    <button
+      type="button"
+      class="button"
+      [class.is-primary]="exact()"
+      [attr.aria-pressed]="exact()"
+      aria-label="Exact amounts"
+      title="Exact amounts"
+      (click)="chooseSplit(true)"
+      data-testid="split-exact-button"
+    >
+      <span class="icon"><i class="fa-solid fa-sliders"></i></span>
+    </button>
+  </div>
+
+  @if (exact()) {
+    <div class="row mb-3">
+      <span class="icon"></span>
+      @for (person of persons(); track person.id) {
+        <label>
+          <span class="name is-size-7">{{ person.current.name }}</span>
+          <input
+            class="input has-text-right"
+            [class.is-danger]="amount() !== null && !shares()"
+            type="text"
+            inputmode="decimal"
+            enterkeyhint="done"
+            autocomplete="off"
+            [attr.aria-label]="'Share of ' + person.current.name"
+            [value]="shareText(person.id)"
+            (focus)="$event.target.select()"
+            (input)="typeShare(person.id, $event.target.value)"
+            data-testid="share-input"
+          />
+        </label>
+      }
+    </div>
+  }
+
+  @if (failed()) {
+    <apezzi-save-error />
+  }
+
+  <button
+    type="submit"
+    class="button is-primary is-fullwidth"
+    [class.is-loading]="saving()"
+    [disabled]="!valid() || saving()"
+    [attr.aria-label]="expense() ? 'Save expense' : 'Add expense'"
+    data-testid="save-expense-button"
+  >
+    <span class="icon">
+      <i [class]="expense() ? 'fa-solid fa-check' : 'fa-solid fa-plus'"></i>
+    </span>
+  </button>
+</form>

@@ -1,0 +1,43 @@
+@let row = expense();
+@let both = people();
+@if (row && both) {
+  <apezzi-expense-form [people]="both" [expense]="row" (saved)="goHome()" />
+
+  <button
+    type="button"
+    class="button is-danger is-outlined is-fullwidth mt-6"
+    aria-label="Delete expense"
+    (click)="confirming.set(true)"
+    data-testid="delete-button"
+  >
+    <span class="icon"><i class="fa-solid fa-trash"></i></span>
+  </button>
+
+  @if (confirming()) {
+    <apezzi-confirm-dialog
+      label="Delete expense"
+      icon="fa-trash"
+      tone="is-danger"
+      [action]="delete"
+      (done)="goHome()"
+      (dismissed)="confirming.set(false)"
+    >
+      <p>
+        <span class="icon">
+          <i [class]="'fa-solid ' + categoryOf(row.current.category).icon"></i>
+        </span>
+        {{ row.current.note }}
+      </p>
+      <p class="is-size-4">{{ totalOf(row.current) | money }}</p>
+    </apezzi-confirm-dialog>
+  }
+} @else {
+  <a
+    class="button is-fullwidth"
+    routerLink="/"
+    aria-label="Expense not found, go home"
+    data-testid="not-found-link"
+  >
+    <span class="icon"><i class="fa-solid fa-link-slash"></i></span>
+  </a>
+}

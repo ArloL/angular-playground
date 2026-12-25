@@ -1,91 +1,65 @@
-<div class="container">
-  <nav class="navbar" role="navigation" aria-label="main navigation">
-    <div class="navbar-brand">
-      <a
-        class="navbar-item"
-        [routerLink]="['/home']"
-        [ariaCurrentWhenActive]="'page'"
-        [routerLinkActive]="'is-active'"
-        data-testid="nav-home"
-      >
-        <span class="icon">
-          <i class="fa-solid fa-house"></i>
-        </span>
-      </a>
-
-      @if (currentUserService.user(); as user) {
-        <a
-          class="navbar-item"
-          [routerLink]="['/account']"
-          [ariaCurrentWhenActive]="'page'"
-          [routerLinkActive]="['is-active']"
-          data-testid="nav-account"
+<div class="container px-3 pb-6">
+  @switch (state()) {
+    @case ('loading') {
+      <progress
+        class="progress is-primary mt-6"
+        aria-label="Loading"
+      ></progress>
+    }
+    @case ('failed') {
+      <div class="has-text-centered mt-6" role="alert">
+        <p class="has-text-danger mb-3">
+          <span class="icon" role="img" aria-label="Could not read the data">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </span>
+        </p>
+        <button
+          type="button"
+          class="button"
+          aria-label="Try again"
+          (click)="load()"
+          data-testid="retry-button"
         >
-          <span class="icon">
-            <i class="fa-solid fa-user"></i>
-          </span>
-        </a>
-        <a class="navbar-item" (click)="logout()" data-testid="nav-logout">
-          <span class="icon">
-            <i
-              [class]="
-                loggingOut()
-                  ? 'fa-solid fa-spinner fa-spin'
-                  : 'fa-solid fa-right-from-bracket'
-              "
-            ></i>
-          </span>
-        </a>
+          <span class="icon"><i class="fa-solid fa-arrows-rotate"></i></span>
+        </button>
+      </div>
+    }
+    @case ('ready') {
+      @if (people()) {
+        <nav class="bar" aria-label="Main">
+          <a
+            class="button"
+            routerLink="/"
+            routerLinkActive="is-active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            ariaCurrentWhenActive="page"
+            aria-label="Home"
+            data-testid="nav-home"
+          >
+            <span class="icon"><i class="fa-solid fa-house"></i></span>
+          </a>
+          <a
+            class="button"
+            routerLink="/settings"
+            routerLinkActive="is-active"
+            ariaCurrentWhenActive="page"
+            aria-label="Settings"
+            data-testid="nav-settings"
+          >
+            <span class="icon"><i class="fa-solid fa-gear"></i></span>
+          </a>
+        </nav>
+        <main>
+          <router-outlet />
+        </main>
       } @else {
-        <a class="navbar-item" (click)="login()" data-testid="nav-login">
-          <span class="icon">
-            <i
-              [class]="
-                loggingIn() ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-key'
-              "
-            ></i>
-          </span>
-        </a>
-        @if (loginError(); as error) {
-          <p class="help is-danger">{{ error }}</p>
-        }
+        <main class="box mt-6">
+          <p class="has-text-centered is-size-3 mb-4">
+            <span class="icon"><i class="fa-solid fa-user-group"></i></span>
+          </p>
+          <apezzi-people-form />
+        </main>
       }
-    </div>
-  </nav>
-
-  <div class="m-1">
-    <router-outlet />
-  </div>
-
-  <footer class="footer">
-    <div class="content has-text-centered">
-      <p>{{ buildTimestamp }}</p>
-      @if (swUpdate.isEnabled) {
-        @if (updateAvailable()) {
-          <button
-            class="button is-success"
-            title="Update available — tap to reload"
-            (click)="applyUpdate()"
-            data-testid="apply-update-button"
-          >
-            <span class="icon">
-              <i class="fa-solid fa-arrows-rotate"></i>
-            </span>
-          </button>
-        } @else {
-          <button
-            class="button is-small is-light"
-            title="Check for updates"
-            (click)="checkForUpdate()"
-            [disabled]="checkingForUpdate()"
-            data-testid="check-update-button"
-          >
-            <span class="icon">
-              <i class="fa-solid fa-arrows-rotate"></i>
-            </span>
-          </button>
-        }
-      }
-    </div>
-  </footer>
+    }
+  }
 </div>

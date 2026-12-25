@@ -1,0 +1,27 @@
+.categories {
+  display: grid;
+  gap: 0.375rem;
+  grid-template-columns: repeat(6, 1fr);
+
+  .button {
+    padding-inline: 0;
+  }
+}
+
+.row {
+  align-items: center;
+  display: grid;
+  gap: 0.375rem;
+  grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, 1fr);
+
+  input[type='date'] {
+    grid-column: 2 / -1;
+  }
+}
+
+.name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

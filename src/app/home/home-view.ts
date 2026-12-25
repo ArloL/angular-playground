@@ -1,0 +1,56 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { ConfirmDialog } from '../confirm/confirm-dialog';
+import { ExpenseForm } from '../expense/expense-form';
+import { effectOn } from '../ledger/balance';
+import { categoryOf } from '../ledger/categories';
+import { Entry, Ledger } from '../ledger/ledger';
+import { MoneyPipe } from '../ledger/money-pipe';
+import { formatPlainDate, PlainDate } from '../ledger/plain-date';
+import { totalOf } from '../ledger/records';
+import { Today } from '../ledger/today';
+import { Transfer } from '../payment/transfer';
+
+interface Day {
+  readonly date: PlainDate;
+  readonly label: string;
+  readonly entries: Entry[];
+}
+
+@Component({
+  selector: 'apezzi-home-view',
+  imports: [ConfirmDialog, ExpenseForm, MoneyPipe, RouterLink, Transfer],
+  templateUrl: './home-view.html',
+  styleUrl: './home-view.scss',
+})
+export class HomeView {
+  private ledger = inject(Ledger);
+  private today = inject(Today);
+
+  protected abs = Math.abs;
+  protected totalOf = totalOf;
+  protected categoryOf = categoryOf;
+  protected effectOn = effectOn;
+
+  protected people = this.ledger.people;
+  protected opening = this.ledger.opening;
+  protected balance = this.ledger.balance;
+  /** The balance the open dialog asks about. */
+  protected settling = signal<number | null>(null);
+
+  protected days = computed<Day[]>(() => {
+    const today = this.today.date();
+    const days: Day[] = [];
+    for (const entry of this.ledger.entries()) {
+      const { date } = entry.current;
+      if (days.at(-1)?.date !== date) {
+        days.push({ date, label: formatPlainDate(date, today), entries: [] });
+      }
+      days.at(-1)?.entries.push(entry);
+    }
+    return days;
+  });
+
+  protected settle = () =>
+    this.ledger.settle(this.settling() ?? 0, this.today.refresh());
+}
