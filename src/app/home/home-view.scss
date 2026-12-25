@@ -1,0 +1,36 @@
+.balance {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  min-height: 5.5rem;
+  padding: 0.75rem 1rem;
+}
+
+.owed {
+  min-width: 0;
+}
+
+.entry {
+  align-items: center;
+  border-bottom: 1px solid var(--bulma-border-weak);
+  color: inherit;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  min-height: 3.5rem;
+  padding-block: 0.375rem;
+}
+
+.text,
+.note,
+.effect {
+  display: block;
+}
+
+.note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

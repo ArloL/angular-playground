@@ -1,0 +1,58 @@
+<form (submit)="save($event)">
+  @for (index of indices; track index) {
+    <div class="field has-addons">
+      <div class="control">
+        <button
+          type="button"
+          class="button"
+          [class.is-primary]="me() === index"
+          [attr.aria-pressed]="me() === index"
+          [attr.aria-label]="
+            'This phone belongs to ' +
+            (names()[index] || 'person ' + (index + 1))
+          "
+          (click)="me.set(index)"
+          data-testid="me-button"
+        >
+          <span class="icon">
+            <i
+              [class]="
+                me() === index
+                  ? 'fa-solid fa-mobile-screen'
+                  : 'fa-solid fa-user'
+              "
+            ></i>
+          </span>
+        </button>
+      </div>
+      <div class="control is-expanded">
+        <input
+          class="input"
+          type="text"
+          autocomplete="off"
+          autocapitalize="words"
+          maxlength="40"
+          enterkeyhint="done"
+          [attr.aria-label]="'Name of person ' + (index + 1)"
+          placeholder="…"
+          [value]="names()[index]"
+          (input)="rename(index, $event.target.value)"
+          data-testid="name-input"
+        />
+      </div>
+    </div>
+  }
+  @if (failed()) {
+    <apezzi-save-error />
+  }
+  <button
+    type="submit"
+    class="button is-primary is-fullwidth"
+    [class.is-loading]="saving()"
+    [disabled]="!savable() || saving()"
+    aria-label="Save names"
+    data-testid="save-people-button"
+  >
+    <span class="icon"><i class="fa-solid fa-check"></i></span>
+  </button>
+</form>

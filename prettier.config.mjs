@@ -1,3 +1,4 @@
 export default {
   singleQuote: true,
+  overrides: [{ files: 'src/app/**/*.html', options: { parser: 'angular' } }],
 };

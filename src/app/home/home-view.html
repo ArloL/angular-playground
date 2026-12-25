@@ -1,0 +1,130 @@
+@if (people(); as both) {
+  <section class="box balance" data-testid="balance">
+    @if (balance() === 0) {
+      <span class="icon has-text-grey-light" role="img" aria-label="Settled up">
+        <i class="fa-solid fa-check"></i>
+      </span>
+      <span class="is-size-4">{{ 0 | money }}</span>
+    } @else {
+      <div class="owed">
+        <apezzi-transfer
+          [from]="balance() > 0 ? both.other.id : both.me.id"
+          label="owes"
+        />
+        <p
+          class="is-size-4"
+          [class.has-text-success]="balance() > 0"
+          [class.has-text-danger]="balance() < 0"
+        >
+          {{ abs(balance()) | money }}
+        </p>
+      </div>
+      <button
+        type="button"
+        class="button"
+        aria-label="Settle up"
+        title="Settle up"
+        (click)="settling.set(balance())"
+        data-testid="settle-button"
+      >
+        <span class="icon"><i class="fa-solid fa-handshake"></i></span>
+      </button>
+    }
+  </section>
+
+  @if (settling(); as amount) {
+    <apezzi-confirm-dialog
+      label="Record payment"
+      icon="fa-handshake"
+      [action]="settle"
+      (done)="settling.set(null)"
+      (dismissed)="settling.set(null)"
+    >
+      <apezzi-transfer [from]="amount > 0 ? both.other.id : both.me.id" />
+      <p class="is-size-4">{{ abs(amount) | money }}</p>
+    </apezzi-confirm-dialog>
+  }
+
+  <apezzi-expense-form [people]="both" />
+
+  <section class="mt-5" aria-label="Expenses" data-testid="entries">
+    @for (day of days(); track day.date) {
+      <h2 class="has-text-grey-light is-size-7 mt-4">{{ day.label }}</h2>
+      @for (entry of day.entries; track entry.id) {
+        @let record = entry.current;
+        @if (record.kind === 'expense') {
+          @let effect = effectOn(both.me.id, record);
+          <a
+            class="entry"
+            [routerLink]="['/expense', entry.id]"
+            data-testid="expense-link"
+          >
+            <span
+              class="icon"
+              role="img"
+              [attr.aria-label]="categoryOf(record.category).label"
+            >
+              <i [class]="'fa-solid ' + categoryOf(record.category).icon"></i>
+            </span>
+            <span class="text">
+              <span class="note">{{ record.note || '–' }}</span>
+              <span class="has-text-grey-light is-size-7">
+                <span class="icon is-small" role="img" aria-label="Paid by">
+                  <i class="fa-solid fa-wallet"></i>
+                </span>
+                {{
+                  record.payer === both.me.id
+                    ? both.me.current.name
+                    : both.other.current.name
+                }}
+              </span>
+            </span>
+            <span class="has-text-right">
+              {{ totalOf(record) | money }}
+              <span
+                class="effect is-size-7"
+                [class.has-text-success]="effect > 0"
+                [class.has-text-danger]="effect < 0"
+                [class.has-text-grey-light]="effect === 0"
+              >
+                {{ effect > 0 ? '+' : effect < 0 ? '−' : ''
+                }}{{ abs(effect) | money }}
+              </span>
+            </span>
+          </a>
+        } @else {
+          <a
+            class="entry has-text-grey-light"
+            [routerLink]="['/payment', entry.id]"
+            data-testid="payment-link"
+          >
+            <span class="icon" role="img" aria-label="Payment">
+              <i class="fa-solid fa-handshake"></i>
+            </span>
+            <span class="text">
+              <apezzi-transfer [from]="record.payer" />
+            </span>
+            <span>{{ record.amount | money }}</span>
+          </a>
+        }
+      }
+    }
+    @if (opening()?.current?.balance; as start) {
+      @if (start.amount > 0) {
+        <a
+          class="entry has-text-grey-light mt-4"
+          routerLink="/settings"
+          data-testid="opening-link"
+        >
+          <span class="icon" role="img" aria-label="Starting balance">
+            <i class="fa-solid fa-flag"></i>
+          </span>
+          <span class="text">
+            <apezzi-transfer [from]="start.debtor" label="owed" />
+          </span>
+          <span>{{ start.amount | money }}</span>
+        </a>
+      }
+    }
+  </section>
+}

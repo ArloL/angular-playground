@@ -1,0 +1,45 @@
+<form (submit)="save($event)">
+  @for (person of persons(); track person.id) {
+    <button
+      type="button"
+      class="button is-fullwidth mb-2"
+      [class.is-primary]="debtor() === person.id"
+      [attr.aria-pressed]="debtor() === person.id"
+      (click)="debtor.set(person.id)"
+      data-testid="debtor-button"
+    >
+      <apezzi-transfer [from]="person.id" label="owed" />
+    </button>
+  }
+  <div class="field">
+    <div class="control">
+      <input
+        class="input has-text-right"
+        [class.is-danger]="amount() === null"
+        type="text"
+        inputmode="decimal"
+        enterkeyhint="done"
+        autocomplete="off"
+        aria-label="Starting balance"
+        [attr.aria-invalid]="amount() === null"
+        [placeholder]="0 | money"
+        [value]="amountText()"
+        (input)="amountText.set($event.target.value)"
+        data-testid="opening-input"
+      />
+    </div>
+  </div>
+  @if (failed()) {
+    <apezzi-save-error />
+  }
+  <button
+    type="submit"
+    class="button is-primary is-fullwidth"
+    [class.is-loading]="saving()"
+    [disabled]="!savable() || saving()"
+    aria-label="Save starting balance"
+    data-testid="save-opening-button"
+  >
+    <span class="icon"><i class="fa-solid fa-check"></i></span>
+  </button>
+</form>

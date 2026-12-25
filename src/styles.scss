@@ -4,31 +4,20 @@
 @use 'bulma/sass/base';
 @use 'bulma/sass/themes';
 
-// Layout (container, level, footer)
+// Layout
 @use 'bulma/sass/layout/container' with (
   $container-max-width: 430
 );
-@use 'bulma/sass/layout/level';
-@use 'bulma/sass/layout/footer';
-
-// Components
-@use 'bulma/sass/components/modal';
-@use 'bulma/sass/components/navbar';
 
 // Elements
 @use 'bulma/sass/elements/box';
 @use 'bulma/sass/elements/button';
-@use 'bulma/sass/elements/content';
 @use 'bulma/sass/elements/notification';
 @use 'bulma/sass/elements/progress';
-@use 'bulma/sass/elements/table';
-@use 'bulma/sass/elements/title';
 
 // Form
 @use 'bulma/sass/form/shared';
 @use 'bulma/sass/form/input-textarea';
-@use 'bulma/sass/form/checkbox-radio';
-@use 'bulma/sass/form/select';
 @use 'bulma/sass/form/tools';
 
 // Helpers
@@ -42,7 +31,8 @@
 @import '@fortawesome/fontawesome-free/css/solid.min.css';
 
 html {
-  font-size: 150%;
+  color-scheme: dark;
+  font-size: 112.5%;
 }
 
 html,
@@ -58,19 +48,15 @@ body {
   -webkit-touch-callout: none;
 }
 
-.buttons.is-scrollable-x {
-  // -webkit-overflow-scrolling: touch;
-  max-width: 100%;
-  overflow: auto;
-  padding-bottom: calc(var(--bulma-field-block-spacing) / 2);
-  margin-bottom: calc(var(--bulma-field-block-spacing) / 2);
-  mask-image: linear-gradient(to right, black calc(100% - 6rem), transparent);
-  padding-right: 6rem;
-  flex-wrap: nowrap;
+// `none` keeps iOS from typing into them.
+input {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
-.buttons.has-addons .button.is-selected {
-  --bulma-button-border-width: 1px;
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 button {

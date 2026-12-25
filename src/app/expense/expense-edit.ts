@@ -1,0 +1,40 @@
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { ConfirmDialog } from '../confirm/confirm-dialog';
+import { categoryOf } from '../ledger/categories';
+import { Ledger } from '../ledger/ledger';
+import { MoneyPipe } from '../ledger/money-pipe';
+import { isLive, RecordId, totalOf } from '../ledger/records';
+import { ExpenseForm } from './expense-form';
+
+@Component({
+  selector: 'apezzi-expense-edit',
+  imports: [ConfirmDialog, ExpenseForm, MoneyPipe, RouterLink],
+  templateUrl: './expense-edit.html',
+})
+export class ExpenseEdit {
+  private ledger = inject(Ledger);
+  private router = inject(Router);
+
+  public readonly id = input.required<RecordId>();
+
+  protected totalOf = totalOf;
+  protected categoryOf = categoryOf;
+  protected people = this.ledger.people;
+  protected expense = computed(() => {
+    const entry = this.ledger.entries().find(({ id }) => id === this.id());
+    return entry && isLive(entry, 'expense') ? entry : null;
+  });
+  protected confirming = signal(false);
+
+  protected delete = async () => {
+    const expense = this.expense();
+    if (expense) {
+      await this.ledger.delete(expense);
+    }
+  };
+
+  protected goHome() {
+    this.router.navigate(['/'], { replaceUrl: true });
+  }
+}

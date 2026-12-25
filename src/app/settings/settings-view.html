@@ -1,0 +1,35 @@
+@if (people(); as both) {
+  <section class="box" aria-label="Names">
+    <p class="has-text-centered mb-3">
+      <span class="icon"><i class="fa-solid fa-user-group"></i></span>
+    </p>
+    <apezzi-people-form />
+  </section>
+
+  <section class="box" aria-label="Starting balance">
+    <p class="has-text-centered mb-3">
+      <span class="icon"><i class="fa-solid fa-flag"></i></span>
+    </p>
+    <apezzi-opening-form [people]="both" />
+  </section>
+
+  <section class="box" aria-label="Export">
+    @if (exportFailed()) {
+      <apezzi-save-error label="Could not export" />
+    }
+    <button
+      type="button"
+      class="button is-fullwidth"
+      aria-label="Export everything to a file"
+      title="Export everything to a file"
+      (click)="export()"
+      data-testid="export-button"
+    >
+      <span class="icon"><i class="fa-solid fa-file-export"></i></span>
+    </button>
+  </section>
+
+  <section class="has-text-centered">
+    <apezzi-app-version />
+  </section>
+}
