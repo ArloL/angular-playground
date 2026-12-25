@@ -1,0 +1,96 @@
+<div class="box has-text-centered mt-6" data-testid="join-view">
+  @if (!invite()) {
+    <p class="is-size-3 has-text-danger mb-4" role="alert">
+      <span class="icon" role="img" aria-label="This link does not work here">
+        <i class="fa-solid fa-link-slash"></i>
+      </span>
+    </p>
+  } @else {
+    <p class="is-size-3 mb-4">
+      <span class="icon" role="img" aria-label="Join the other phone">
+        <i class="fa-solid fa-link"></i>
+      </span>
+    </p>
+    @if (shared()?.people(); as people) {
+      <div role="group" aria-label="Who are you?">
+        @for (person of people; track person.id) {
+          <button
+            type="button"
+            class="button is-primary is-fullwidth mb-3"
+            [disabled]="busy()"
+            [attr.aria-label]="'This phone belongs to ' + person.current.name"
+            (click)="choose(person)"
+            data-testid="join-as-button"
+          >
+            <span class="icon">
+              <i class="fa-solid fa-mobile-screen"></i>
+            </span>
+            <span class="name">{{ person.current.name }}</span>
+          </button>
+        }
+      </div>
+      @if (failed()) {
+        <apezzi-save-error />
+      }
+    } @else {
+      <progress class="progress is-primary" aria-label="Loading"></progress>
+      @if (trouble(); as sign) {
+        <p
+          [class]="'mb-4 ' + sign.tone"
+          role="status"
+          data-testid="join-trouble"
+        >
+          <span class="icon" role="img" [attr.aria-label]="sign.label">
+            <i [class]="'fa-solid ' + sign.icon"></i>
+          </span>
+        </p>
+      }
+    }
+  }
+  <button
+    type="button"
+    class="button is-fullwidth"
+    aria-label="Cancel"
+    (click)="leave()"
+    data-testid="leave-button"
+  >
+    <span class="icon"><i class="fa-solid fa-xmark"></i></span>
+  </button>
+</div>
+
+@if (asking()) {
+  <apezzi-confirm-dialog
+    label="Replace what is on this phone"
+    icon="fa-trash"
+    tone="is-danger"
+    [action]="joinAsAsked"
+    (dismissed)="asking.set(null)"
+  >
+    <div class="has-text-danger" data-testid="replaced">
+      <p class="is-size-4">
+        <span class="icon" role="img" aria-label="On this phone, deleted">
+          <i class="fa-solid fa-trash"></i>
+        </span>
+        {{ own.count() }}
+        <span class="icon" role="img" aria-label="entries">
+          <i class="fa-solid fa-receipt"></i>
+        </span>
+      </p>
+    </div>
+    <apezzi-standing class="has-text-left" [balance]="own.balance()" />
+    <p class="my-3">
+      <span class="icon" aria-hidden="true">
+        <i class="fa-solid fa-arrow-down"></i>
+      </span>
+    </p>
+    <p class="is-size-4" data-testid="replacement">
+      <span class="icon" role="img" aria-label="Shared, comes instead">
+        <i class="fa-solid fa-link"></i>
+      </span>
+      {{ shared()?.entryCount() }}
+      <span class="icon" role="img" aria-label="entries">
+        <i class="fa-solid fa-receipt"></i>
+      </span>
+    </p>
+  </apezzi-confirm-dialog>
+}

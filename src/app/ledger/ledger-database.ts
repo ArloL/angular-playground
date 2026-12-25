@@ -1,4 +1,8 @@
 import { Injectable } from '@angular/core';
+import { Invite } from '../sync/invite';
+import { SyncJournal } from '../sync/sync-journal';
+import { SyncRecord } from '../sync/sync-record';
+import { SyncState, SyncStep } from '../sync/sync-store';
 import { LedgerRecord, RecordId, Row } from './records';
 
 const NAME = 'apezzi';
@@ -8,10 +12,21 @@ const RECORDS = 'records';
 /** What belongs to this phone alone. */
 const DEVICE = 'device';
 const ME = 'me';
+/** Holds the secret: never log or export it. */
+const INVITE = 'invite';
+const JOURNAL = 'journal';
 
 export interface Contents {
   readonly rows: Row[];
   readonly me: RecordId | null;
+  /** Of the space this phone syncs with; null while it keeps to itself. */
+  readonly invite: Invite | null;
+}
+
+/** A shared ledger and who of it I am. */
+export interface Membership extends SyncState {
+  readonly me: RecordId;
+  readonly invite: Invite;
 }
 
 export interface Changes {
@@ -32,7 +47,77 @@ export class LedgerDatabase {
     return this.transact('readonly', (transaction) => {
       const rows = transaction.objectStore(RECORDS).getAll();
       const me = transaction.objectStore(DEVICE).get(ME);
-      return () => ({ rows: rows.result, me: me.result ?? null });
+      const invite = transaction.objectStore(DEVICE).get(INVITE);
+      return () => ({
+        rows: rows.result,
+        me: me.result ?? null,
+        invite: invite.result ?? null,
+      });
+    });
+  }
+
+  /** One step of sync, see `SyncStore`, and the rows it wrote. */
+  public sync<T>(
+    step: (state: SyncState) => SyncStep<T>,
+  ): Promise<{ result: T; written: Row[] }> {
+    return this.transact('readwrite', (transaction, refuse) => {
+      const records = transaction.objectStore(RECORDS);
+      const device = transaction.objectStore(DEVICE);
+      const rows: IDBRequest<Row[]> = records.getAll();
+      const journal: IDBRequest<SyncJournal | undefined> = device.get(JOURNAL);
+      let outcome: { result: T; written: Row[] };
+      // The last request, so the rows are there too.
+      journal.onsuccess = () => {
+        try {
+          const next = step({
+            records: new Map(rows.result.map((row) => [row.id, toSync(row)])),
+            journal: journal.result ?? null,
+          });
+          const written = (next.records ?? []).map(fromSync);
+          written.forEach((row) => records.put(row));
+          if (next.journal) {
+            device.put(next.journal, JOURNAL);
+          }
+          outcome = { result: next.result, written };
+        } catch (error) {
+          refuse(error);
+        }
+      };
+      return () => outcome;
+    });
+  }
+
+  /** Stores the invite unless there is one, and returns the one in effect. */
+  public share(invite: Invite): Promise<Invite> {
+    return this.transact('readwrite', (transaction) => {
+      const device = transaction.objectStore(DEVICE);
+      const stored: IDBRequest<Invite | undefined> = device.get(INVITE);
+      stored.onsuccess = () => {
+        if (!stored.result) {
+          device.put(invite, INVITE);
+        }
+      };
+      return () => stored.result ?? invite;
+    });
+  }
+
+  /** Puts a shared ledger in the place of everything here. */
+  public replace({
+    records,
+    journal,
+    me,
+    invite,
+  }: Membership): Promise<Contents> {
+    const rows = [...records.values()].map(fromSync);
+    return this.transact('readwrite', (transaction) => {
+      const stored = transaction.objectStore(RECORDS);
+      stored.clear();
+      rows.forEach((row) => stored.put(row));
+      const device = transaction.objectStore(DEVICE);
+      device.put(me, ME);
+      device.put(invite, INVITE);
+      device.put(journal, JOURNAL);
+      return () => ({ rows, me, invite });
     });
   }
 
@@ -138,4 +223,12 @@ export class LedgerDatabase {
       };
     });
   }
+}
+
+function toSync({ id, current }: Row): SyncRecord {
+  return { ...current, id };
+}
+
+export function fromSync({ id, ...current }: SyncRecord): Row {
+  return { id, current: current as unknown as LedgerRecord };
 }

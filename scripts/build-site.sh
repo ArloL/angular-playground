@@ -6,7 +6,7 @@ mkdir -p "$1"
 out=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
 version=${2:-local-$(git rev-parse --short HEAD)}
-npm run build -- --base-href /
+APEZZI_SYNC=true npm run build -- --base-href /
 rsync --archive --delete dist/apezzi/browser/ "$out/"
 python3 - "$out" "$version" <<'PY'
 import hashlib, json, sys

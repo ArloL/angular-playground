@@ -12,7 +12,7 @@
         class="button"
         aria-label="Settle up"
         title="Settle up"
-        (click)="settling.set(balance())"
+        (click)="askToSettle()"
         data-testid="settle-button"
       >
         <span class="icon"><i class="fa-solid fa-handshake"></i></span>
@@ -20,7 +20,7 @@
     }
   </section>
 
-  @if (settling(); as amount) {
+  @if (settling(); as payment) {
     <apezzi-confirm-dialog
       label="Record payment"
       icon="fa-handshake"
@@ -28,8 +28,8 @@
       (done)="settling.set(null)"
       (dismissed)="settling.set(null)"
     >
-      <apezzi-transfer [from]="amount > 0 ? both.other.id : both.me.id" />
-      <p class="is-size-4">{{ abs(amount) | money }}</p>
+      <apezzi-transfer [from]="payment.payer" />
+      <p class="is-size-4">{{ payment.amount | money }}</p>
     </apezzi-confirm-dialog>
   }
 

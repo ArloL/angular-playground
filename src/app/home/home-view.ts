@@ -4,7 +4,7 @@ import { ConfirmDialog } from '../confirm/confirm-dialog';
 import { ExpenseForm } from '../expense/expense-form';
 import { effectOn } from '../ledger/balance';
 import { categoryOf } from '../ledger/categories';
-import { Entry, Ledger } from '../ledger/ledger';
+import { Entry, Ledger, Settlement } from '../ledger/ledger';
 import { MoneyPipe } from '../ledger/money-pipe';
 import { formatPlainDate, PlainDate } from '../ledger/plain-date';
 import { totalOf } from '../ledger/records';
@@ -37,7 +37,6 @@ export class HomeView {
   private ledger = inject(Ledger);
   private today = inject(Today);
 
-  protected abs = Math.abs;
   protected totalOf = totalOf;
   protected categoryOf = categoryOf;
   protected effectOn = effectOn;
@@ -45,8 +44,8 @@ export class HomeView {
   protected people = this.ledger.people;
   protected opening = this.ledger.opening;
   protected balance = this.ledger.balance;
-  /** The balance the open dialog asks about. */
-  protected settling = signal<number | null>(null);
+  /** What the open dialog asks about. */
+  protected settling = signal<Settlement | null>(null);
 
   protected days = computed<Day[]>(() => {
     const today = this.today.date();
@@ -61,6 +60,14 @@ export class HomeView {
     return days;
   });
 
-  protected settle = () =>
-    this.ledger.settle(this.settling() ?? 0, this.today.refresh());
+  protected askToSettle() {
+    this.settling.set(this.ledger.settlement());
+  }
+
+  protected settle = async () => {
+    const settlement = this.settling();
+    if (settlement) {
+      await this.ledger.settle(settlement, this.today.refresh());
+    }
+  };
 }

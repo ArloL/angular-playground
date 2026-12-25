@@ -1,3 +1,4 @@
+import { decodeBase64Url, encodeBase64Url } from '../sync/base64url';
 import { PlainDate } from './plain-date';
 
 /** 128 random bits as 22 characters of base64url. */
@@ -11,11 +12,20 @@ export function newId(): RecordId {
     .replaceAll('=', '');
 }
 
+/** The id `steps` after another: the same on every phone. */
+export function idAfter(id: RecordId, steps: number): RecordId {
+  const bytes = decodeBase64Url(id) ?? new Uint8Array(16);
+  const end = new DataView(bytes.buffer, bytes.length - 4);
+  end.setUint32(0, end.getUint32(0) + steps);
+  return encodeBase64Url(bytes);
+}
+
 /** Cents each person bears. The amount of an expense is their sum. */
 export type Shares = Readonly<Record<RecordId, number>>;
 
-// Sync will merge records field by field. Values that only make sense together
-// are therefore one field: `shares` (with the amount) and `balance`.
+// Sync merges records field by field. Values that only make sense together are
+// therefore one field: `shares` (with the amount) and `balance`. No field may be
+// called `marks`: sync uses that name itself.
 
 export interface Person {
   readonly format: 1;
@@ -35,6 +45,7 @@ export interface Expense {
   readonly created: number;
 }
 
+/** Its id is a fixed number of steps after the opening's, see `Settlement`. */
 export interface Payment {
   readonly format: 1;
   readonly kind: 'payment';
@@ -65,7 +76,7 @@ export interface Tombstone {
 
 export type LedgerRecord = LiveRecord | Tombstone;
 
-/** A record as stored; `current` is what sync will encrypt and send. */
+/** A record as stored; `current` is what sync encrypts and sends. */
 export interface Row<T extends LedgerRecord = LedgerRecord> {
   readonly id: RecordId;
   readonly current: T;
