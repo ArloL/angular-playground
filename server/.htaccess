@@ -1,0 +1,8 @@
+# Apache with PHP as CGI or FPM drops the Authorization header unless told to pass it on.
+CGIPassAuth On
+# The database credentials sit next to sync.php, as PHP may not read outside the web root here;
+# browsers never get them, even if PHP stops running.
+# The deploy uploads each file as NAME.new and renames it.
+<FilesMatch "^config\.php|\.new$">
+  Require all denied
+</FilesMatch>
