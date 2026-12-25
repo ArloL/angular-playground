@@ -24,20 +24,20 @@ manifest=()
 for size in "${sizes[@]}"; do
   magick "$input_image" \
     -resize "${size}x${size}" \
-    "public/icons/icon-${size}x${size}.png"
+    "public/app-icons/icon-${size}x${size}.png"
   manifest+=( "{
-      \"src\": \"icons/icon-${size}x${size}.png\",
+      \"src\": \"app-icons/icon-${size}x${size}.png\",
       \"sizes\": \"${size}x${size}\",
       \"type\": \"image/png\",
       \"purpose\": \"maskable any\"
     }," )
 done
 
-magick "public/icons/icon-48x48.png" "public/favicon.ico"
+magick "public/app-icons/icon-48x48.png" "public/favicon.ico"
 
 html=()
 for size in "${ios[@]}"; do
-  html+=( "<link rel=\"apple-touch-icon\" sizes=\"${size}x${size}\" href=\"icons/icon-${size}x${size}.png\">" )
+  html+=( "<link rel=\"apple-touch-icon\" sizes=\"${size}x${size}\" href=\"app-icons/icon-${size}x${size}.png\">" )
 done
 
 set +o xtrace
