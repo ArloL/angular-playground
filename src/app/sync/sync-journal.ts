@@ -229,11 +229,12 @@ export function absorb(
     const newestMark = item.marks.at(-1);
     if (local && newestMark && entry.marks.includes(newestMark)) {
       // An older state, from a backup or from a phone that put back what the
-      // server lacked: the copy here contains it, and stays.
-      if (newestMark !== entry.marks.at(-1)) {
-        const newest = entry.newest ?? entry.base;
-        entries[id] = { base: incoming, version, marks, sent, newest };
-      }
+      // server lacked: the copy here contains it, and stays. So does its mark as
+      // the newest, or the other phone would take this copy for the older one.
+      const marks = joinMarks(item.marks, entry.marks);
+      const older = newestMark !== entry.marks.at(-1);
+      const newest = older ? (entry.newest ?? entry.base) : undefined;
+      entries[id] = { base: incoming, version, marks, sent, newest };
       continue;
     }
     // If it builds on a push from here, only later edits here are local ones.

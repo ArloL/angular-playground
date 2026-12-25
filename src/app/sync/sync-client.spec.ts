@@ -274,6 +274,31 @@ describe('SyncClient', () => {
     }
   });
 
+  it('comes to rest after the server lost states twice', async () => {
+    const { server, a, b } = await pair();
+    const damage = () =>
+      server.put(invite.space, id, encodeBase64Url(new Uint8Array(40)));
+    a.store.edit(id, { shares: { ada: 100, ben: 100 } });
+    b.store.edit(id, { shares: { ada: 400, ben: 400 } });
+    await a.sync();
+    damage();
+    await b.sync();
+    await a.sync();
+    b.store.edit(id, { shares: { ada: 900, ben: 900 } });
+    await b.sync();
+    damage();
+    for (const device of [a, b, a, b, a, b]) {
+      await device.sync();
+    }
+    const pushes = [writesOf(a).length, writesOf(b).length];
+    for (const device of [a, b, a, b]) {
+      await device.sync();
+    }
+    expect([writesOf(a).length, writesOf(b).length]).toEqual(pushes);
+    expect(a.store.all()).toEqual(b.store.all());
+    expect(a.store.get(id)?.['shares']).toEqual({ ada: 900, ben: 900 });
+  });
+
   it('keeps a newer format unapplied until it can read it', async () => {
     const { server, a } = await pair();
     await putSealed(server, id, JSON.stringify({ format: 2, sum: 5 }));
