@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { SaveError } from '../confirm/save-error';
 import { DoneKey } from '../input/done-key';
+import { chosenPerson } from '../ledger/chosen-person';
 import { Ledger, People } from '../ledger/ledger';
 import { formatInput, parseCents } from '../ledger/money';
 import { MoneyPipe } from '../ledger/money-pipe';
@@ -26,14 +27,14 @@ export class OpeningForm {
   });
   /** These two are null until entered, so that a change elsewhere shows. */
   protected typedAmount = signal<string | null>(null);
-  protected chosenDebtor = signal<RecordId | null>(null);
+  protected chosenDebtor = chosenPerson(this.people);
   protected amountText = computed(() => {
     const amount = this.stored()?.amount;
     return this.typedAmount() ?? (amount ? formatInput(amount) : '');
   });
   /** Null until chosen: a preselected direction is easily overlooked. */
   protected debtor = computed(
-    () => this.chosenDebtor() ?? this.stored()?.debtor ?? null,
+    () => this.chosenDebtor()?.id ?? this.stored()?.debtor ?? null,
   );
   protected saving = signal(false);
   protected failed = signal(false);

@@ -169,6 +169,7 @@ export class Ledger implements SyncStore {
           created: Date.now(),
         }),
       ],
+      needs: [fields.payer, ...Object.keys(fields.shares)],
     });
   }
 
@@ -224,6 +225,7 @@ export class Ledger implements SyncStore {
             },
         },
       ],
+      needs: [payment.payer, payment.receiver],
     });
   }
 

@@ -51,6 +51,7 @@ What one owed the other before the first entry. Set and corrected in the setting
 - **Share:** a button in the settings hands a private link to the share sheet, or copies it where there is none. From then on the phone syncs. The button always gives the same link. Whoever has it can read and change everything, and it can't be revoked.
 - **Join:** open the link, or paste it on the first start screen or in the settings. An iPhone's installed app needs the pasting, as links open in Safari. The names appear; tapping one's own takes over the shared ledger, names and starting balance.
 - **Replacing:** joining a ledger deletes what is on the phone. If that is more than names, it asks first and shows the number of entries on both sides and the balance here.
+- **Another window open while joining:** what is typed there stays. A chosen person becomes who has the same place in the shared ledger, me or the other. Nothing is saved for people who are gone.
 - **Timing:** changes arrive within about 5 seconds while both phones have the app open, otherwise when it is next opened.
 - **Both changed the same entry:** changes to different fields are both kept. Of two changes to the same field, or to amount, split and payer, the first to reach the server wins. An edit wins against a deletion made without knowing of it.
 - **A form being filled in** is never changed by what arrives. If its expense was deleted on the other phone, it says so and can't be saved.
