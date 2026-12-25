@@ -158,38 +158,120 @@ describe('SyncClient', () => {
     expect(b.store.get(id)?.['note']).toBe('two');
   });
 
-  it('stops for good when the token is refused', async () => {
-    const { server } = await pair();
-    const { secret } = createInvite(invite.server);
-    const stranger = new FakeDevice(server, { ...invite, secret });
-    stranger.store.put(expense(newId()));
-    await stranger.sync();
-    await stranger.sync();
-    expect(stranger.requests.length).toBe(1);
-    expect(stranger.client.status.state).toBe('notInSpace');
-    expect(stranger.client.status.waiting).toBe(1);
+  it('lets a deletion or a value set back stand after a lost answer', async () => {
+    for (const { entered, undo } of [
+      { entered: false, undo: 'delete' },
+      { entered: true, undo: 'delete' },
+      { entered: true, undo: 'back' },
+    ]) {
+      const { a, b } = await pair();
+      const record = entered ? id : newId();
+      a.store.put(expense(record, { note: 'tea' }));
+      let posted = false;
+      a.beforeRequest = async (method) => {
+        posted = method === 'POST';
+      };
+      a.fault = () => (posted ? 'answerLost' : null);
+      await a.sync();
+      a.fault = () => null;
+      await b.sync();
+      expect(b.store.get(record)?.['note']).toBe('tea');
+      if (undo === 'delete') {
+        b.store.delete(record);
+      } else {
+        b.store.edit(record, { note: '' });
+      }
+      await b.sync();
+      await a.sync();
+      await b.sync();
+      expect(a.store.get(record)).toEqual(
+        undo === 'delete'
+          ? { id: record, kind: 'expense', format: 1, deleted: true }
+          : expense(record),
+      );
+      expect(b.store.all()).toEqual(a.store.all());
+    }
   });
 
-  it('skips and counts what it can not read', async () => {
+  it('pushes a value set back after a lost answer', async () => {
+    const { server, a, b } = await pair();
+    const backup = server.backup();
+    a.store.edit(id, { note: 'tea' });
+    let posted = false;
+    a.beforeRequest = async (method) => {
+      posted = method === 'POST';
+    };
+    a.fault = () => (posted ? 'answerLost' : null);
+    await a.sync();
+    a.fault = () => null;
+    await b.sync();
+    a.store.edit(id, { note: '' });
+    // now a can't learn from the server that its push had arrived
+    server.restore(backup);
+    await a.sync();
+    await b.sync();
+    await a.sync();
+    expect(b.store.all()).toEqual([expense(id)]);
+    expect(a.store.all()).toEqual(b.store.all());
+  });
+
+  it('stops when the token is refused, and asks again slowly', async () => {
+    const { server } = await pair();
+    let refusing = true;
+    const fetch: typeof server.fetch = async (...request) =>
+      refusing ? new Response(null, { status: 401 }) : server.fetch(...request);
+    const device = new FakeDevice({ fetch }, invite);
+    device.store.put(expense(newId()));
+    await device.sync();
+    refusing = false;
+    for (let polls = 0; polls < 11; polls++) {
+      device.time += 5_000;
+      await device.client.sync();
+      expect(device.client.status.state).toBe('notInSpace');
+      expect(device.client.status.waiting).toBe(1);
+    }
+    expect(device.requests.length).toBe(1);
+    device.time += 5_000;
+    await device.client.sync();
+    expect(device.client.status.state).toBe('synced');
+    expect(device.client.status.waiting).toBe(0);
+  });
+
+  it('skips and counts what no phone here can read', async () => {
     const { server, a, b } = await pair();
     const [broken, later] = [newId(), newId()];
     server.put(invite.space, broken, encodeBase64Url(new Uint8Array(40)));
-    await putSealed(server, id, 'no JSON');
     a.store.put(expense(later));
-    a.store.edit(id, { note: 'tea' });
     await a.sync();
     await b.sync();
-    expect(a.client.status.state).toBe('synced');
-    expect(a.client.status.unreadable).toBe(2);
-    expect(a.client.status.waiting).toBe(1);
-    expect(b.client.status.unreadable).toBe(2);
+    for (const { client } of [a, b]) {
+      expect(client.status.state).toBe('synced');
+      expect(client.status.unreadable).toBe(1);
+      expect(client.status.waiting).toBe(0);
+    }
     expect(b.store.get(later)).toEqual(expense(later));
-    expect(b.store.get(id)).toEqual(expense(id));
     // readable again
-    await putSealed(server, id, JSON.stringify(expense(id, { date: 'x' })));
+    await putSealed(server, broken, JSON.stringify(expense(broken)));
     await a.sync();
-    expect(a.client.status.unreadable).toBe(1);
-    expect(a.store.get(id)).toEqual(expense(id, { note: 'tea', date: 'x' }));
+    expect(a.client.status.unreadable).toBe(0);
+    expect(a.store.get(broken)).toEqual(expense(broken));
+  });
+
+  it('repairs a damaged record without undoing a newer edit', async () => {
+    const { server, a, b } = await pair();
+    b.store.edit(id, { note: 'tea' });
+    await b.sync();
+    // a, which has only the older state, comes first
+    server.put(invite.space, id, encodeBase64Url(new Uint8Array(40)));
+    await a.sync();
+    expect(a.client.status.unreadable).toBe(0);
+    await b.sync();
+    await a.sync();
+    for (const { store, client } of [a, b]) {
+      expect(store.all()).toEqual([expense(id, { note: 'tea' })]);
+      expect(client.status.unreadable).toBe(0);
+      expect(client.status.waiting).toBe(0);
+    }
   });
 
   it('keeps a newer format unapplied until it can read it', async () => {
@@ -219,16 +301,23 @@ describe('SyncClient', () => {
     );
   });
 
-  it('keeps back what the server would refuse', async () => {
+  it('keeps back what the server or JSON would not carry', async () => {
     const { a, b } = await pair();
     const fine = newId();
+    a.beforeRequest = async () => {
+      if (a.requests.length > 20) {
+        a.client.stop();
+      }
+    };
+    a.store.put(expense(newId(), { shares: { ada: NaN, ben: 1 } }));
+    a.store.put(expense(newId(), { amount: 5n }));
     a.store.put(expense(newId(), { note: 'x'.repeat(70_000) }));
     a.store.put(expense('not an id'));
     a.store.put(expense(fine));
     await a.sync();
     expect(a.client.status.state).toBe('synced');
-    expect(a.client.status.unsendable).toBe(2);
-    expect(a.client.status.waiting).toBe(2);
+    expect(a.client.status.unsendable).toBe(4);
+    expect(a.client.status.waiting).toBe(4);
     await b.sync();
     expect(b.store.get(fine)).toEqual(expense(fine));
   });

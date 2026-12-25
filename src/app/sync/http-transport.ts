@@ -8,8 +8,6 @@ export interface SealedRecord {
   readonly id: string;
   readonly version: number;
   readonly blob: string;
-  /** Written before the server was restored from a backup. */
-  readonly stale?: boolean;
 }
 
 export interface PullAnswer {

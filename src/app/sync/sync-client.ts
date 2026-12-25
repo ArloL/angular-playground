@@ -17,6 +17,7 @@ import {
   absorb,
   emptyJournal,
   OpenedRecord,
+  PendingRecord,
   pendingRecords,
   SyncJournal,
   SyncSnapshot,
@@ -27,6 +28,7 @@ import {
 import {
   FORMAT,
   parseRecord,
+  sameValue,
   serializeRecord,
   SyncRecord,
 } from './sync-record';
@@ -39,6 +41,9 @@ const MAX_REQUEST = 900_000;
 /** Rounds in a row that the server refuses entirely before giving way. */
 const MAX_REFUSALS = 3;
 
+/** A refused token may be the server's mistake, but is not worth haste. */
+const EXPELLED_MS = 60_000;
+
 /** A failed cycle is retried no sooner than this after it began ... */
 const RETRY_MS = 7_500;
 /** ... and this after it failed, as a large push may be long in failing. */
@@ -50,7 +55,10 @@ export interface SyncStatus {
     | 'synced'
     | 'offline'
     | 'unreachable'
-    /** The server refused the token, or the store joined another space. */
+    /**
+     * The server refuses the token, or the store joined another space. Asked
+     * again once a minute.
+     */
     | 'notInSpace'
     /** Something here broke, most likely the store. */
     | 'failed';
@@ -58,10 +66,11 @@ export interface SyncStatus {
   readonly syncedAt: number | null;
   /** Records with changes the server doesn't have. */
   readonly waiting: number;
-  /** Of these, records the server would not take: too long, or a bad id. */
+  /** Of these, too long, with a bad id, or with values JSON can't carry. */
   readonly unsendable: number;
   /** Records only a newer version of the app can read. */
   readonly held: number;
+  /** Records damaged on the server that this device can't replace. */
   readonly unreadable: number;
 }
 
@@ -76,7 +85,7 @@ export interface SyncClientOptions {
 
 interface Outgoing {
   readonly writes: PushWrite[];
-  readonly records: ReadonlyMap<string, SyncRecord>;
+  readonly pushed: ReadonlyMap<string, PendingRecord>;
   readonly epoch: string | null;
 }
 
@@ -95,7 +104,6 @@ export class SyncClient {
   private running: Promise<void> | null = null;
   private again = false;
   private retryAt = 0;
-  private expelled = false;
   private unsendable = 0;
   private lastStatus: SyncStatus = {
     state: 'idle',
@@ -148,7 +156,7 @@ export class SyncClient {
 
   private async cycle(): Promise<void> {
     const started = this.elapsed();
-    if (this.expelled || started < this.retryAt) {
+    if (started < this.retryAt) {
       return this.report(this.lastStatus.state);
     }
     try {
@@ -166,10 +174,10 @@ export class SyncClient {
       if (reason === null) {
         console.error(error);
       }
-      if (reason === 'unauthorized') {
-        this.expelled = true;
-      }
-      this.retryAt = Math.max(started + RETRY_MS, this.elapsed() + PAUSE_MS);
+      this.retryAt = Math.max(
+        started + (reason === 'unauthorized' ? EXPELLED_MS : RETRY_MS),
+        this.elapsed() + PAUSE_MS,
+      );
       await this.report(
         reason === 'unauthorized' ? 'notInSpace' : (reason ?? 'failed'),
       );
@@ -237,7 +245,7 @@ export class SyncClient {
   private async push(): Promise<void> {
     let refusals = 0;
     for (;;) {
-      const { writes, records, epoch } = await this.outgoing();
+      const { writes, pushed, epoch } = await this.outgoing();
       if (!writes.length) {
         return;
       }
@@ -251,8 +259,8 @@ export class SyncClient {
         }
         let journal = next.journal;
         for (const { id, version } of answer.accepted) {
-          const record = records.get(id);
-          journal = record ? withAccepted(journal, record, version) : journal;
+          const taken = pushed.get(id);
+          journal = taken ? withAccepted(journal, taken, version) : journal;
         }
         const taken = absorb({ ...state, journal }, refused);
         return {
@@ -265,7 +273,7 @@ export class SyncClient {
         await this.pull();
         continue;
       }
-      const progress = answer.accepted.some(({ id }) => records.has(id));
+      const progress = answer.accepted.some(({ id }) => pushed.has(id));
       refusals = progress ? 0 : refusals + 1;
       if (refusals === MAX_REFUSALS) {
         throw new TransportError('unreachable');
@@ -280,18 +288,17 @@ export class SyncClient {
         epoch: state.journal.epoch,
         pending: pendingRecords(state).filter(
           // The server has something newer that can't be merged here.
-          ({ record: { id } }) =>
-            !Object.hasOwn(state.journal.held, id) &&
-            !state.journal.unreadable.includes(id),
+          ({ record }) => !Object.hasOwn(state.journal.held, record.id),
         ),
       },
     }));
     const writes: PushWrite[] = [];
-    const records = new Map<string, SyncRecord>();
+    const pushed = new Map<string, PendingRecord>();
     let size = 0;
     this.unsendable = 0;
-    for (const { record, version } of pending) {
-      const sealed = await this.seal(record);
+    for (const item of pending) {
+      const { record, version } = item;
+      const sealed = await this.seal(item);
       if (!sealed) {
         this.unsendable++;
         continue;
@@ -302,32 +309,45 @@ export class SyncClient {
         break;
       }
       writes.push({ id: record.id, base: version, blob });
-      records.set(record.id, record);
+      pushed.set(record.id, item);
     }
     if (writes.length) {
       await this.transact(({ journal }) => ({
-        journal: withSent(journal, [...records.values()]),
+        journal: withSent(journal, [...pushed.values()]),
         result: undefined,
       }));
     }
-    return { writes, records, epoch };
+    return { writes, pushed, epoch };
   }
 
   /** Null if the server would refuse the whole request because of it. */
-  private async seal(record: SyncRecord): Promise<Bytes | null> {
-    if (!isBase64UrlOf(16, record.id)) {
+  private async seal({ record, marks }: PendingRecord): Promise<Bytes | null> {
+    const text = this.write(record, marks);
+    if (text === null || !isBase64UrlOf(16, record.id)) {
       return null;
     }
-    const text = serializeRecord(record);
     const sealed = await this.connected().keys.seal(record.id, text);
     return sealed.length > MAX_BLOB ? null : sealed;
+  }
+
+  /** Null if it would arrive as another record: JSON makes a NaN null. */
+  private write(record: SyncRecord, marks: readonly string[]): string | null {
+    try {
+      const text = serializeRecord(record, marks);
+      const read = parseRecord(record.id, text);
+      return read.type === 'record' && sameValue(read.record, record)
+        ? text
+        : null;
+    } catch {
+      return null;
+    }
   }
 
   private open(records: readonly SealedRecord[]): Promise<OpenedRecord[]> {
     const { keys } = this.connected();
     return Promise.all(
-      records.map(async ({ id, version, blob, stale }) => {
-        const meta = { id, version, stale };
+      records.map(async ({ id, version, blob }) => {
+        const meta = { id, version };
         try {
           const text = await keys.open(id, decodeBase64Url(blob)!);
           return { ...meta, blob, ...parseRecord(id, text) };
@@ -346,7 +366,7 @@ export class SyncClient {
         result: {
           waiting: pendingRecords(snapshot).length,
           held: Object.keys(snapshot.journal.held).length,
-          unreadable: snapshot.journal.unreadable.length,
+          unreadable: Object.keys(snapshot.journal.unreadable).length,
         },
       })));
     } catch (error) {

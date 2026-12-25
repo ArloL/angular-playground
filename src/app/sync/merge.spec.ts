@@ -15,13 +15,11 @@ const uneven = { shares: { ada: 900, ben: 100 } };
 function merge(
   local: Record<string, unknown>,
   incoming: Record<string, unknown>,
-  sent: SyncRecord[] = [],
 ) {
   return mergeRecord({
     base,
     local: { ...base, ...local },
     incoming: { ...base, ...incoming },
-    sent,
   });
 }
 
@@ -78,18 +76,5 @@ describe('mergeRecord', () => {
     expect(mergeRecord({ base, local: base, incoming: gone })).toEqual(gone);
     expect(mergeRecord({ base, local: gone, incoming: base })).toEqual(gone);
     expect(mergeRecord({ base, local: gone, incoming: gone })).toEqual(gone);
-  });
-
-  it('knows its own values again in what builds on a lost push', () => {
-    const sent = [{ ...base, ...twenty }];
-    const incoming = { ...twenty, note: 'milk' };
-    const thirty = { amount: 3000, shares: { ada: 1500, ben: 1500 } };
-    expect(merge(thirty, incoming, sent)).toEqual({
-      ...base,
-      ...thirty,
-      note: 'milk',
-    });
-    // changed back since
-    expect(merge({}, incoming, sent)).toEqual({ ...base, note: 'milk' });
   });
 });

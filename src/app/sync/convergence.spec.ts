@@ -1,5 +1,6 @@
+import { encodeBase64Url } from './base64url';
 import { createInvite } from './invite';
-import { SyncRecord } from './sync-record';
+import { sameValue, SyncRecord } from './sync-record';
 import { expense, Fault, FakeDevice, newId } from './testing/fake-device';
 import { FakeServer } from './testing/fake-server';
 
@@ -9,8 +10,8 @@ const STEPS = 80;
 interface Options {
   readonly devices: number;
   readonly restores: boolean;
-  /** Only the phone that entered an expense changes it. */
-  readonly owned: boolean;
+  /** Phones change only what they have in its latest state. */
+  readonly knowing: boolean;
 }
 
 /**
@@ -30,12 +31,15 @@ function randomFrom(seed: number): (below: number) => number {
 class Simulation {
   public readonly server = new FakeServer();
   public readonly devices: FakeDevice[];
-  public readonly entered = new Map<string, FakeDevice>();
+  /** The latest state of every expense, whichever phone it is on. */
+  public readonly latest = new Map<string, SyncRecord>();
   public readonly deleted = new Set<string>();
   /** Every amount, split and payer that was ever entered. */
   public readonly money = new Set<string>();
   public lostAnswers = 0;
   public restored = 0;
+  public damaged = 0;
+  private deletions = 0;
 
   private readonly random: (below: number) => number;
   private readonly invite = createInvite('https://app.example/sync.php');
@@ -56,6 +60,11 @@ class Simulation {
     for (const device of this.devices) {
       device.fault = () => this.fault(device);
       device.beforeRequest = () => this.dawdle();
+      const put = device.store.put.bind(device.store);
+      device.store.put = (record) => {
+        this.latest.set(record.id, record);
+        put(record);
+      };
     }
   }
 
@@ -78,7 +87,6 @@ class Simulation {
     const action = this.random(20);
     if (action < 3) {
       const id = newId();
-      this.entered.set(id, device);
       device.store.put(expense(id, this.split()));
     } else if (action < 9) {
       this.edit(device);
@@ -89,7 +97,16 @@ class Simulation {
     } else if (action === 11) {
       device.restart();
     } else if (action === 12 && this.options.restores) {
-      if (this.random(2)) {
+      const choice = this.random(3);
+      if (choice === 0) {
+        const rows = [...this.server.rows(this.invite.space).keys()];
+        if (rows.length) {
+          const damaged = encodeBase64Url(new Uint8Array(40));
+          const id = rows[this.random(rows.length)];
+          this.server.put(this.invite.space, id, damaged);
+          this.damaged++;
+        }
+      } else if (choice === 1) {
         this.backup = this.server.backup();
       } else {
         this.server.restore(this.backup);
@@ -103,29 +120,32 @@ class Simulation {
   }
 
   private edit(device: FakeDevice): void {
-    const own = device.store
+    const choice = device.store
       .all()
-      .filter(({ id }) => !this.options.owned || this.isOwner(device, id));
-    if (!own.length) {
+      .filter(
+        (record) =>
+          !this.options.knowing ||
+          sameValue(record, this.latest.get(record.id)),
+      );
+    if (!choice.length) {
       return;
     }
-    const { id, deleted } = own[this.random(own.length)];
+    const { id, deleted } = choice[this.random(choice.length)];
     const kind = this.random(8);
     if (deleted) {
       // Undone: the whole record comes back.
       device.store.put(expense(id, this.split()));
     } else if (kind === 0) {
       this.deleted.add(id);
-      device.store.delete(id);
+      // Told apart by `at`: a phone with an earlier one is not up to date.
+      const at = this.deletions++;
+      const kind = 'expense';
+      device.store.put({ id, kind, format: 1, deleted: true, at });
     } else if (kind < 5) {
       device.store.edit(id, this.split());
     } else {
       device.store.edit(id, { note: `note ${this.random(1_000)}` });
     }
-  }
-
-  public isOwner(device: FakeDevice, id: string): boolean {
-    return this.entered.get(id) === device;
   }
 
   private split(): Record<string, unknown> {
@@ -144,7 +164,7 @@ class Simulation {
     if (this.offline.has(device)) {
       return 'offline';
     }
-    if (this.random(6)) {
+    if (this.random(4)) {
       return null;
     }
     this.lostAnswers++;
@@ -164,7 +184,7 @@ function moneyOf({ amount, shares, payer }: Record<string, unknown>): string {
 }
 
 function check(simulation: Simulation): SyncRecord[] {
-  const { devices, entered, deleted, money } = simulation;
+  const { devices, latest, deleted, money } = simulation;
   const records = devices[0].store.all();
   for (const { store, client } of devices) {
     expect(store.all()).toEqual(records);
@@ -173,7 +193,7 @@ function check(simulation: Simulation): SyncRecord[] {
     expect(client.status.unreadable).toBe(0);
   }
   // None lost, none doubled.
-  expect(records.map(({ id }) => id)).toEqual([...entered.keys()].sort());
+  expect(records.map(({ id }) => id)).toEqual([...latest.keys()].sort());
   for (const record of records) {
     if (record.deleted) {
       expect(deleted.has(record.id)).toBe(true);
@@ -189,12 +209,12 @@ function check(simulation: Simulation): SyncRecord[] {
 describe('convergence', () => {
   for (const devices of [2, 3, 4]) {
     for (const restores of [false, true]) {
-      const name = `${devices} phones ${restores ? 'and a server restored' : ''}`;
+      const name = `${devices} phones ${restores ? 'and a failing server' : ''}`;
       it(`ends the same on ${name}`, async () => {
         let [lostAnswers, restored] = [0, 0];
         for (let run = 0; run < RUNS / devices; run++) {
           const seed = devices * 1_000 + run;
-          const options = { devices, restores, owned: false };
+          const options = { devices, restores, knowing: false };
           const simulation = new Simulation(seed, options);
           await simulation.run();
           check(simulation);
@@ -207,22 +227,24 @@ describe('convergence', () => {
     }
   }
 
-  it('never undoes what only one phone changed', async () => {
-    for (let run = 0; run < RUNS / 3; run++) {
-      const options = { devices: 3, restores: false, owned: true };
-      const simulation = new Simulation(9_000 + run, options);
-      const last = new Map<string, SyncRecord>();
-      for (const { store } of simulation.devices) {
-        const put = store.put.bind(store);
-        store.put = (record) => {
-          last.set(record.id, record);
-          put(record);
-        };
+  for (const restores of [false, true]) {
+    const name = restores ? ', nor do a restore or damage' : '';
+    it(`never undoes an edit that knew the latest state${name}`, async () => {
+      let damaged = 0;
+      for (let run = 0; run < RUNS / 2; run++) {
+        const options = { devices: 3, restores, knowing: true };
+        const simulation = new Simulation(9_000 + run, options);
+        await simulation.run();
+        for (const record of check(simulation)) {
+          const latest = simulation.latest.get(record.id);
+          // Which of two deletions is left doesn't matter.
+          if (!record.deleted || !latest?.deleted) {
+            expect(record).toEqual(latest!);
+          }
+        }
+        damaged += simulation.damaged;
       }
-      await simulation.run();
-      for (const record of check(simulation)) {
-        expect(record).toEqual(last.get(record.id)!);
-      }
-    }
-  }, 60_000);
+      expect(damaged > 0).toBe(restores);
+    }, 60_000);
+  }
 });

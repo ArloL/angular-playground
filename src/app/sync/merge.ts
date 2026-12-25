@@ -7,12 +7,10 @@ import { sameValue, SyncRecord } from './sync-record';
 const MONEY: readonly string[] = ['amount', 'shares', 'payer', 'receiver'];
 
 export interface MergeInput {
-  /** The server's record as last seen here; null if never. */
+  /** What both sides started from; null if unknown. */
   readonly base: SyncRecord | null;
   readonly local: SyncRecord;
   readonly incoming: SyncRecord;
-  /** Pushed from here without an answer, so `incoming` may build on them. */
-  readonly sent?: readonly SyncRecord[];
 }
 
 /**
@@ -21,26 +19,22 @@ export interface MergeInput {
  * silently; whoever still wants the record gone can delete it again.
  */
 export function mergeRecord(input: MergeInput): SyncRecord {
-  const { local, incoming } = input;
+  const { base, local, incoming } = input;
   const groups = groupFields(input);
+  const changed = (record: SyncRecord, group: string[]) =>
+    !sameFields(record, base, group);
   if (local.deleted && incoming.deleted) {
     return incoming;
   }
   if (incoming.deleted) {
-    return groups.some((group) => changedLocally(input, group))
-      ? local
-      : incoming;
+    return groups.some((group) => changed(local, group)) ? local : incoming;
   }
   if (local.deleted) {
-    return groups.some((group) => changedElsewhere(input, group))
-      ? incoming
-      : local;
+    return groups.some((group) => changed(incoming, group)) ? incoming : local;
   }
   const merged = groups.flatMap((group) => {
     const winner =
-      changedLocally(input, group) && !changedElsewhere(input, group)
-        ? local
-        : incoming;
+      changed(local, group) && !changed(incoming, group) ? local : incoming;
     return group
       .filter((field) => winner[field] !== undefined)
       .map((field) => [field, winner[field]] as const);
@@ -57,21 +51,6 @@ function groupFields({ base, local, incoming }: MergeInput): string[][] {
   fields.delete('deleted');
   const single = [...fields].filter((field) => !MONEY.includes(field));
   return [[...MONEY], ...single.map((field) => [field])];
-}
-
-function changedElsewhere(input: MergeInput, group: string[]): boolean {
-  const { base, incoming, sent = [] } = input;
-  return ![base, ...sent].some((known) => sameFields(incoming, known, group));
-}
-
-function changedLocally(input: MergeInput, group: string[]): boolean {
-  const { base, local, incoming, sent = [] } = input;
-  return (
-    !sameFields(local, base, group) ||
-    // Sent, taken by the server, and changed back here since.
-    (sent.some((record) => sameFields(incoming, record, group)) &&
-      !sameFields(local, incoming, group))
-  );
 }
 
 function sameFields(
