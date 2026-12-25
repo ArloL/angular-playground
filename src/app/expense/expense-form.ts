@@ -17,6 +17,15 @@ import { PlainDate } from '../ledger/plain-date';
 import { Expense, RecordId, Row, Shares, totalOf } from '../ledger/records';
 import { Today } from '../ledger/today';
 
+interface ChosenShare {
+  readonly id: RecordId;
+  /** Null as stored. */
+  readonly text: string | null;
+  readonly cents: number | null;
+  /** Null until an amount it fits into has been entered. */
+  readonly total: number | null;
+}
+
 /** Enters an expense, or edits the one given. */
 @Component({
   selector: 'apezzi-expense-form',
@@ -50,13 +59,7 @@ export class ExpenseForm implements OnInit {
    * The share that was typed or stored; the other person bears the rest of the
    * `total` it was meant for. With another total neither share counts any more.
    */
-  private chosenShare = signal<{
-    readonly id: RecordId;
-    /** Null as stored. */
-    readonly text: string | null;
-    readonly cents: number | null;
-    readonly total: number | null;
-  } | null>(null);
+  private chosenShare = signal<ChosenShare | null>(null);
   /** The expense as this form was filled from it. */
   private before: Row<Expense> | null = null;
 
@@ -75,7 +78,9 @@ export class ExpenseForm implements OnInit {
     if (amount === null) return null;
     const { me, other } = this.people();
     const chosen = this.exact() ? this.chosenShare() : null;
-    if (chosen) return chosen.total === amount ? this.chosenShares() : null;
+    if (chosen) {
+      return (chosen.total ?? amount) === amount ? this.chosenShares() : null;
+    }
     const halves = splitInHalf(amount);
     const payer = this.payer();
     return {
@@ -88,7 +93,8 @@ export class ExpenseForm implements OnInit {
   private chosenShares = computed<Shares | null>(() => {
     const chosen = this.chosenShare();
     if (!chosen) return null;
-    const { id, cents, total } = chosen;
+    const { id, cents } = chosen;
+    const total = chosen.total ?? this.amount();
     if (cents === null || total === null || cents > total) return null;
     const { me, other } = this.people();
     return { [id]: cents, [id === me.id ? other.id : me.id]: total - cents };
@@ -100,6 +106,15 @@ export class ExpenseForm implements OnInit {
     const amount = this.amount();
     if (!this.exact() || !chosen || !amount || this.shares()) return null;
     return this.persons().map(({ id }) => chosen[id] ?? 0);
+  });
+
+  /** The typed share, if it is more than the amount. */
+  protected tooLargeShare = computed(() => {
+    const cents = (this.exact() && this.chosenShare()?.cents) || 0;
+    const amount = this.amount();
+    return amount !== null && cents > amount && !this.outdatedShares()
+      ? cents
+      : null;
   });
 
   protected valid = computed(
@@ -143,7 +158,20 @@ export class ExpenseForm implements OnInit {
     this.chosenShare.set(
       text.trim() === ''
         ? null
-        : { id, text, cents: parseCents(text), total: this.amount() },
+        : { id, text, cents: parseCents(text), total: null },
+    );
+    this.fixTotal();
+  }
+
+  /**
+   * Once the amount is entered, not while it is typed: a share typed first
+   * would otherwise be meant for the 1 of 10.
+   */
+  protected fixTotal() {
+    this.chosenShare.update((chosen) =>
+      chosen?.total === null && this.shares()
+        ? { ...chosen, total: this.amount() }
+        : chosen,
     );
   }
 
