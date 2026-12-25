@@ -97,14 +97,17 @@ export class Ledger {
     }
   }
 
-  /** Enters the two people, or renames them; `me` names one of the two. */
+  /**
+   * Enters the two people, or renames them, given as they were `before`; `me`
+   * is one of the two names.
+   */
   public async savePeople(
     names: readonly [string, string],
     me: 0 | 1,
+    before: People | null = null,
   ): Promise<void> {
-    const people = this.people();
-    if (people) {
-      const rows = [people.me, people.other];
+    if (before) {
+      const rows = [before.me, before.other];
       await this.write({
         edit: rows.map((row, index) => changeOf(row, { name: names[index] })),
         me: rows[me].id,

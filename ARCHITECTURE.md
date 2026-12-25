@@ -30,7 +30,7 @@ Two phones will exchange these records, encrypted, and merge them field by field
 ## Interface
 
 - `AppComponent` shows progress while loading, a retry when loading fails, the names form until there are two people, and the routes after that. Views can rely on loaded data.
-- `ExpenseForm` serves both entry and editing. It reads its expense once, so a change arriving from elsewhere can't replace what is being typed.
+- `ExpenseForm` serves both entry and editing. It reads its expense once, so a change arriving from elsewhere can't replace what is being typed, and compares with that same reading when it saves, so that it can't undo such a change either.
 - Actions that need a confirmation use `ConfirmDialog`, which stays open with an error if the action fails.
 - Bulma through SCSS; `src/styles.scss` imports only the modules in use. Dark and mobile only.
 - **Icons only**, wrapped in `<span class="icon">`, with an `aria-label` where they carry meaning.
@@ -41,5 +41,6 @@ Hash-based, since GitHub Pages can't rewrite paths: `/`, `/expense/:id`, `/payme
 
 ## PWA
 
+- The icons are in `app-icons/`, because stock Apache maps `/icons/` to a folder of its own.
 - The service worker prefetches the app, fonts and icons, and runs in production builds only.
 - It works only if the build's base href is the path it is served under: use `make build`, not `npm run build`, to try the app offline.

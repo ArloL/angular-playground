@@ -1,11 +1,12 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { SaveError } from '../confirm/save-error';
-import { Ledger } from '../ledger/ledger';
+import { DoneKey } from '../input/done-key';
+import { Ledger, People } from '../ledger/ledger';
 
 /** The two names and which of them is me: at the first start and to change. */
 @Component({
   selector: 'apezzi-people-form',
-  imports: [SaveError],
+  imports: [DoneKey, SaveError],
   templateUrl: './people-form.html',
 })
 export class PeopleForm implements OnInit {
@@ -16,6 +17,9 @@ export class PeopleForm implements OnInit {
   protected me = signal<0 | 1>(0);
   protected saving = signal(false);
   protected failed = signal(false);
+
+  /** The people as this form was filled from them. */
+  private before: People | null = null;
 
   private trimmed = computed<[string, string]>(() => {
     const [first, second] = this.names();
@@ -35,6 +39,7 @@ export class PeopleForm implements OnInit {
 
   public ngOnInit() {
     const people = this.ledger.people();
+    this.before = people;
     if (people) {
       this.names.set([people.me.current.name, people.other.current.name]);
     }
@@ -46,13 +51,12 @@ export class PeopleForm implements OnInit {
     );
   }
 
-  protected async save(event: Event) {
-    event.preventDefault();
+  protected async save() {
     if (!this.savable() || this.saving()) return;
     this.saving.set(true);
     this.failed.set(false);
     try {
-      await this.ledger.savePeople(this.trimmed(), this.me());
+      await this.ledger.savePeople(this.trimmed(), this.me(), this.before);
       // The ledger lists me first from now on.
       this.ngOnInit();
       this.me.set(0);

@@ -123,7 +123,9 @@ describe('AppComponent', () => {
     await type('amount-input', '20');
     await click('split-exact-button');
     const shares = () =>
-      all<HTMLInputElement>('share-input').map(({ value }) => value);
+      all<HTMLInputElement>('share-input').map(
+        ({ value, placeholder }) => value || placeholder,
+      );
     expect(shares()).toEqual(['10.00', '10.00']);
     await type('share-input', '3,50');
     expect(shares()).toEqual(['3,50', '16.50']);
@@ -132,12 +134,35 @@ describe('AppComponent', () => {
     await type('amount-input', '25');
     expect(shares()).toEqual(['5.00', '20']);
 
+    await click('split-exact-button');
+    expect(shares()).toEqual(['5.00', '20']);
+
     const save = () => all<HTMLButtonElement>('save-expense-button')[0];
     await type('share-input', '25.01', 1);
     expect(save().disabled).toBe(true);
     await type('share-input', '25', 1);
     await click('save-expense-button');
     expect(TestBed.inject(Ledger).balance()).toBe(2500);
+  });
+
+  it('goes back to the halves when a typed share is cleared', async () => {
+    await enterNames();
+    await type('amount-input', '20');
+    await click('split-exact-button');
+    await type('share-input', '3');
+    await type('share-input', '');
+    const [mine, theirs] = all<HTMLInputElement>('share-input');
+    expect([mine.placeholder, theirs.placeholder]).toEqual(['10.00', '10.00']);
+  });
+
+  it('brings the date back when it is cleared', async () => {
+    await enterNames();
+    const [date] = all<HTMLInputElement>('date-input');
+    const today = date.value;
+    date.value = '';
+    date.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(date.value).toBe(today);
   });
 
   it('refuses amounts of zero and unclear ones', async () => {

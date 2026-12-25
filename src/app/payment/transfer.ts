@@ -2,13 +2,14 @@ import { Component, computed, inject, input } from '@angular/core';
 import { Ledger } from '../ledger/ledger';
 import { RecordId } from '../ledger/records';
 
-/** `Sam → Robin`: who owes, or pays, whom. */
+/** `Sam → Robin`: who paid whom, for a balance see `Standing`. */
 @Component({
   selector: 'apezzi-transfer',
   template: `
     @if (names(); as names) {
       <span class="name">{{ names.from }}</span>
-      <span class="icon" role="img" [attr.aria-label]="label()">
+      <span class="icon money" role="img" aria-label="pays">
+        <i class="fa-solid fa-money-bill-wave"></i>
         <i class="fa-solid fa-arrow-right"></i>
       </span>
       <span class="name">{{ names.to }}</span>
@@ -28,8 +29,10 @@ import { RecordId } from '../ledger/records';
       white-space: nowrap;
     }
 
-    .icon {
+    .money {
       flex-shrink: 0;
+      gap: 0.25rem;
+      width: auto;
     }
   `,
 })
@@ -37,7 +40,6 @@ export class Transfer {
   private people = inject(Ledger).people;
 
   public readonly from = input.required<RecordId>();
-  public readonly label = input('pays');
 
   protected names = computed(() => {
     const people = this.people();

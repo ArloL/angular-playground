@@ -8,7 +8,9 @@ import { Entry, Ledger } from '../ledger/ledger';
 import { MoneyPipe } from '../ledger/money-pipe';
 import { formatPlainDate, PlainDate } from '../ledger/plain-date';
 import { totalOf } from '../ledger/records';
+import { SignedMoneyPipe } from '../ledger/signed-money-pipe';
 import { Today } from '../ledger/today';
+import { Standing } from '../payment/standing';
 import { Transfer } from '../payment/transfer';
 
 interface Day {
@@ -19,7 +21,15 @@ interface Day {
 
 @Component({
   selector: 'apezzi-home-view',
-  imports: [ConfirmDialog, ExpenseForm, MoneyPipe, RouterLink, Transfer],
+  imports: [
+    ConfirmDialog,
+    ExpenseForm,
+    MoneyPipe,
+    RouterLink,
+    SignedMoneyPipe,
+    Standing,
+    Transfer,
+  ],
   templateUrl: './home-view.html',
   styleUrl: './home-view.scss',
 })

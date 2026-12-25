@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { SaveError } from '../confirm/save-error';
+import { DoneKey } from '../input/done-key';
 import { CATEGORIES } from '../ledger/categories';
 import { Ledger, People } from '../ledger/ledger';
 import { formatInput, parseCents, splitInHalf } from '../ledger/money';
@@ -19,7 +20,7 @@ import { Today } from '../ledger/today';
 /** Enters an expense, or edits the one given. */
 @Component({
   selector: 'apezzi-expense-form',
-  imports: [MoneyPipe, SaveError],
+  imports: [DoneKey, MoneyPipe, SaveError],
   templateUrl: './expense-form.html',
   styleUrl: './expense-form.scss',
 })
@@ -45,6 +46,10 @@ export class ExpenseForm implements OnInit {
   protected exact = signal(false);
   /** The share that was typed; the other person bears the rest. */
   private typedShare = signal<{ id: RecordId; text: string } | null>(null);
+  /** My share as stored, in effect until one is typed. */
+  private storedShare = signal<number | null>(null);
+  /** The expense as this form was filled from it. */
+  private before: Row<Expense> | null = null;
 
   protected saving = signal(false);
   protected failed = signal(false);
@@ -60,12 +65,17 @@ export class ExpenseForm implements OnInit {
     const amount = this.amount();
     if (amount === null) return null;
     const { me, other } = this.people();
-    const typed = this.exact() ? this.typedShare() : null;
-    if (typed) {
-      const share = parseCents(typed.text);
-      if (share === null || share > amount) return null;
-      const rest = typed.id === me.id ? other.id : me.id;
-      return { [typed.id]: share, [rest]: amount - share };
+    if (this.exact()) {
+      const typed = this.typedShare();
+      const id = typed?.id ?? me.id;
+      const share = typed ? parseCents(typed.text) : this.storedShare();
+      if (typed || share !== null) {
+        if (share === null || share > amount) return null;
+        return {
+          [id]: share,
+          [id === me.id ? other.id : me.id]: amount - share,
+        };
+      }
     }
     const halves = splitInHalf(amount);
     const payer = this.payer();
@@ -81,7 +91,8 @@ export class ExpenseForm implements OnInit {
 
   public ngOnInit() {
     // Read once: a change arriving later must not replace what is typed.
-    const expense = this.expense()?.current;
+    this.before = this.expense();
+    const expense = this.before?.current;
     if (!expense) return;
     const amount = totalOf(expense);
     this.amountText.set(formatInput(amount));
@@ -90,34 +101,46 @@ export class ExpenseForm implements OnInit {
     this.chosenDate.set(expense.date);
     this.chosenPayer.set(expense.payer);
     if (expense.shares[expense.payer] !== splitInHalf(amount).payer) {
-      const { id } = this.people().me;
       this.exact.set(true);
-      this.typedShare.set({ id, text: formatInput(expense.shares[id] ?? 0) });
+      this.storedShare.set(expense.shares[this.people().me.id] ?? 0);
     }
   }
 
   protected shareText(id: RecordId): string {
     const typed = this.typedShare();
-    if (typed?.id === id) return typed.text;
+    return typed?.id === id ? typed.text : '';
+  }
+
+  /**
+   * The share in effect, as a placeholder: typing then replaces it, whereas
+   * WebKit drops a selection made on focus and types into the old number.
+   */
+  protected shareInEffect(id: RecordId): string {
     const share = this.shares()?.[id];
     return share === undefined ? '' : formatInput(share);
   }
 
   protected typeShare(id: RecordId, text: string) {
-    this.typedShare.set({ id, text });
+    this.typedShare.set(text.trim() === '' ? null : { id, text });
   }
 
   protected chooseSplit(exact: boolean) {
+    if (exact === this.exact()) return;
     this.exact.set(exact);
     this.typedShare.set(null);
+    this.storedShare.set(null);
   }
 
-  protected chooseDate(value: string) {
-    this.chosenDate.set(value || null);
+  /** Clearing the field brings the date back. */
+  protected chooseDate(field: HTMLInputElement) {
+    if (field.value) {
+      this.chosenDate.set(field.value);
+    } else {
+      field.value = this.date();
+    }
   }
 
-  protected async save(event: Event) {
-    event.preventDefault();
+  protected async save() {
     const shares = this.shares();
     if (!shares || !this.valid() || this.saving()) return;
     this.saving.set(true);
@@ -131,9 +154,8 @@ export class ExpenseForm implements OnInit {
       payer: this.payer(),
     };
     try {
-      const expense = this.expense();
-      if (expense) {
-        await this.ledger.updateExpense(expense, fields);
+      if (this.before) {
+        await this.ledger.updateExpense(this.before, fields);
       } else {
         await this.ledger.addExpense(fields);
         this.clear();

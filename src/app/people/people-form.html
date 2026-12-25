@@ -1,4 +1,4 @@
-<form (submit)="save($event)">
+<div role="group" aria-label="Names">
   @for (index of indices; track index) {
     <div class="field has-addons">
       <div class="control">
@@ -27,12 +27,12 @@
       </div>
       <div class="control is-expanded">
         <input
+          apezziDoneKey
           class="input"
           type="text"
           autocomplete="off"
           autocapitalize="words"
           maxlength="40"
-          enterkeyhint="done"
           [attr.aria-label]="'Name of person ' + (index + 1)"
           placeholder="…"
           [value]="names()[index]"
@@ -46,13 +46,14 @@
     <apezzi-save-error />
   }
   <button
-    type="submit"
+    type="button"
     class="button is-primary is-fullwidth"
     [class.is-loading]="saving()"
     [disabled]="!savable() || saving()"
     aria-label="Save names"
+    (click)="save()"
     data-testid="save-people-button"
   >
     <span class="icon"><i class="fa-solid fa-check"></i></span>
   </button>
-</form>
+</div>

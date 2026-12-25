@@ -6,19 +6,7 @@
       </span>
       <span class="is-size-4">{{ 0 | money }}</span>
     } @else {
-      <div class="owed">
-        <apezzi-transfer
-          [from]="balance() > 0 ? both.other.id : both.me.id"
-          label="owes"
-        />
-        <p
-          class="is-size-4"
-          [class.has-text-success]="balance() > 0"
-          [class.has-text-danger]="balance() < 0"
-        >
-          {{ abs(balance()) | money }}
-        </p>
-      </div>
+      <apezzi-standing class="is-size-5" [balance]="balance()" />
       <button
         type="button"
         class="button"
@@ -87,8 +75,7 @@
                 [class.has-text-danger]="effect < 0"
                 [class.has-text-grey-light]="effect === 0"
               >
-                {{ effect > 0 ? '+' : effect < 0 ? '−' : ''
-                }}{{ abs(effect) | money }}
+                {{ effect | signedMoney }}
               </span>
             </span>
           </a>
@@ -119,10 +106,12 @@
           <span class="icon" role="img" aria-label="Starting balance">
             <i class="fa-solid fa-flag"></i>
           </span>
-          <span class="text">
-            <apezzi-transfer [from]="start.debtor" label="owed" />
-          </span>
-          <span>{{ start.amount | money }}</span>
+          <apezzi-standing
+            class="opening"
+            [balance]="
+              start.debtor === both.me.id ? -start.amount : start.amount
+            "
+          />
         </a>
       }
     }
