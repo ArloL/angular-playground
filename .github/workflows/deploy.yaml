@@ -1,0 +1,80 @@
+name: Deploy to apezzi.k5d.de
+
+on:
+  push:
+    branches:
+    - main
+permissions: {}
+
+jobs:
+  server-test:
+    permissions:
+      contents: read
+    uses: $/.github/workflows/server-test.yaml
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        # the version counts the commits
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .node-version
+        package-manager-cache: false
+    - run: npm ci
+    - run: npm test
+    - name: Build the site
+      run: scripts/build-site.sh _site "1.0.$(git rev-list --count HEAD)"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: site
+        path: _site
+        # .htaccess
+        include-hidden-files: true
+        if-no-files-found: error
+        retention-days: 7
+  deploy:
+    needs:
+    - server-test
+    - build
+    runs-on: ubuntu-slim
+    # holds the addresses and credentials of site, hosting and database
+    environment: production
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # one deployment at a time, never cut short, and each one waiting kept: by default the next to wait cancels it, though
+    # it may be an older commit's
+    concurrency:
+      group: deploy
+      queue: max
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: site
+        path: _site
+    - name: Upload
+      env:
+        APEZZI_SITE_URL: ${{ secrets.APEZZI_SITE_URL }}
+        APEZZI_FTP_HOST: ${{ secrets.APEZZI_FTP_HOST }}
+        APEZZI_FTP_DIRECTORY: ${{ secrets.APEZZI_FTP_DIRECTORY }}
+        APEZZI_FTP_USER: ${{ secrets.APEZZI_FTP_USER }}
+        APEZZI_FTP_PASSWORD: ${{ secrets.APEZZI_FTP_PASSWORD }}
+        APEZZI_DATABASE_DSN: ${{ secrets.APEZZI_DATABASE_DSN }}
+        APEZZI_DATABASE_USER: ${{ secrets.APEZZI_DATABASE_USER }}
+        APEZZI_DATABASE_PASSWORD: ${{ secrets.APEZZI_DATABASE_PASSWORD }}
+      run: |
+        # with some of them set, deploy.py fails and names the missing ones
+        if [ -z "$(env | sed -n '/^APEZZI_[A-Z_]*=./p')" ]; then
+          echo "::notice::The production environment has no APEZZI_* secrets, so nothing was deployed"
+          exit 0
+        fi
+        scripts/deploy.py _site
