@@ -173,6 +173,22 @@ describe('AppComponent', () => {
     expect(TestBed.inject(Ledger).balance()).toBe(4800);
   });
 
+  it('keeps an open form when its expense is deleted elsewhere', async () => {
+    await enterNames();
+    await type('amount-input', '60');
+    await click('save-expense-button');
+    await click('expense-link');
+    await type('note-input', 'Cinema');
+    const ledger = TestBed.inject(Ledger);
+    await ledger.delete(ledger.entries()[0]);
+    await settled();
+    expect(all<HTMLInputElement>('note-input')[0].value).toBe('Cinema');
+    expect(all('expense-gone').length).toBe(1);
+    expect(all<HTMLButtonElement>('save-expense-button')[0].disabled).toBe(
+      true,
+    );
+  });
+
   it('goes back to the halves when a typed share is cleared', async () => {
     await enterNames();
     await type('amount-input', '20');

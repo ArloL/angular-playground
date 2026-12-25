@@ -1,7 +1,7 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { SaveError } from '../confirm/save-error';
 import { DoneKey } from '../input/done-key';
-import { Ledger, People } from '../ledger/ledger';
+import { Ledger } from '../ledger/ledger';
 
 /** The two names and which of them is me: at the first start and to change. */
 @Component({
@@ -9,17 +9,23 @@ import { Ledger, People } from '../ledger/ledger';
   imports: [DoneKey, SaveError],
   templateUrl: './people-form.html',
 })
-export class PeopleForm implements OnInit {
+export class PeopleForm {
   private ledger = inject(Ledger);
 
   protected indices = [0, 1] as const;
-  protected names = signal<readonly [string, string]>(['', '']);
+  /** Null until typed in, so that a name changed elsewhere shows. */
+  private typed = signal<readonly [string | null, string | null]>([null, null]);
+  protected names = computed<readonly [string, string]>(() => {
+    const people = this.ledger.people();
+    const [first, second] = this.typed();
+    return [
+      first ?? people?.me.current.name ?? '',
+      second ?? people?.other.current.name ?? '',
+    ];
+  });
   protected me = signal<0 | 1>(0);
   protected saving = signal(false);
   protected failed = signal(false);
-
-  /** The people as this form was filled from them. */
-  private before: People | null = null;
 
   private trimmed = computed<[string, string]>(() => {
     const [first, second] = this.names();
@@ -37,16 +43,8 @@ export class PeopleForm implements OnInit {
     );
   });
 
-  public ngOnInit() {
-    const people = this.ledger.people();
-    this.before = people;
-    if (people) {
-      this.names.set([people.me.current.name, people.other.current.name]);
-    }
-  }
-
   protected rename(index: 0 | 1, name: string) {
-    this.names.update(([first, second]) =>
+    this.typed.update(([first, second]) =>
       index === 0 ? [name, second] : [first, name],
     );
   }
@@ -56,9 +54,13 @@ export class PeopleForm implements OnInit {
     this.saving.set(true);
     this.failed.set(false);
     try {
-      await this.ledger.savePeople(this.trimmed(), this.me(), this.before);
+      await this.ledger.savePeople(
+        this.trimmed(),
+        this.me(),
+        this.ledger.people(),
+      );
       // The ledger lists me first from now on.
-      this.ngOnInit();
+      this.typed.set([null, null]);
       this.me.set(0);
     } catch (error) {
       console.error(error);
