@@ -12,6 +12,8 @@ this project.
 - `npm run format:check` — Prettier check
 - `npm run format` — Prettier auto-fix
 - `npm run e2e` — Run Playwright e2e tests (starts dev server automatically)
+- `npm run e2e:sync` — Run the tests with two phones against the real `server/sync.php`; needs `php` and `mysqld`
+- `npm run sync-server` — `server/sync.php` for the dev server, on a throwaway MySQL
 - `npm run e2e:update` — Update Playwright visual snapshots
 - `make server` — Dev server with auto-open
 - `make build` — Build with base-href and sync to `_site/`
@@ -42,6 +44,7 @@ All interactive elements must have a `data-testid` attribute to support e2e test
 Playwright runs visual regression tests against a mobile viewport (Pixel 5). Tests live in the `e2e/` directory with baseline screenshots in `e2e/*.spec.ts-snapshots/`.
 
 - **CI:** The PR check workflow (`.github/workflows/pr-check.yaml`) installs Chromium, runs `npm run e2e`, and uploads the Playwright HTML report as an artifact on failure.
+- **Two phones:** `e2e/sync.spec.ts` runs a Chromium and a WebKit context on the real `server/sync.php`. `npm run e2e` leaves it out unless `APEZZI_TEST_DSN` names a MySQL, as in CI.
 - **Updating snapshots:** When a visual change is intentional, run `npm run e2e:update` locally on Linux to regenerate the baseline PNGs (snapshots are platform-specific). Without Linux, take the actual images from the `playwright-report` artifact of the failed PR check. Look at each before committing it.
 - **Config:** `playwright.config.ts` — uses the dev server on port 58967, `Mobile Chrome` runs everything, `Mobile Safari` (WebKit) only the tests tagged `@keyboard`.
 
