@@ -1,4 +1,4 @@
-// sync.php on PHP's built-in server with a MySQL database of its own, for the tests; server/test.sh names the MySQL.
+// sync.php on PHP's built-in server with a MySQL database of its own, for the tests; server/with-mysql.sh names the MySQL.
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -29,12 +29,13 @@ function run(dsn, sql) {
 }
 
 /** Starts the server on a fresh database with the tables `schema` makes; `config` adds to config.php. */
-export async function start({ schema = SCHEMA, config = {} } = {}) {
-  if (!dsn) throw new Error("run by server/test.sh");
+export async function start({ schema = SCHEMA, config = {}, port = undefined } = {}) {
+  if (!dsn) throw new Error("run by server/with-mysql.sh");
   const name = `apezzi_test_${randomBytes(6).toString("hex")}`, own = `${dsn};dbname=${name};charset=utf8mb4`;
   run(dsn, `CREATE DATABASE ${name}`);
   if (schema) run(own, schema);
-  const dir = mkdtempSync(join(tmpdir(), "apezzi-server-")), file = join(dir, "config.php"), port = await freePort();
+  const dir = mkdtempSync(join(tmpdir(), "apezzi-server-")), file = join(dir, "config.php");
+  port ??= await freePort();
   const details = Buffer.from(JSON.stringify({ dsn: own, user, password, ...config })).toString("base64");
   writeFileSync(file, `<?php return json_decode(base64_decode('${details}'), true);`);
   let log = "";
