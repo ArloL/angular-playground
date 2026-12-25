@@ -24,6 +24,14 @@ Run `npm test` to execute the unit tests via Vitest.
 
 Run `npm run e2e` to execute the end-to-end tests via Playwright.
 
+## Sync server
+
+`server/sync.php`, on PHP 8 with MySQL, keeps records that the devices encrypt, by the protocol of [breezy](https://github.com/ArloL/breezy)'s. `server/test.sh` tests it; it needs `php` and either `mysqld` on the `PATH` or a MySQL named by `APEZZI_TEST_DSN`.
+
+Every push to `main` builds the site for https://apezzi.k5d.de (`scripts/build-site.sh`) and uploads what changed over FTPS (`scripts/deploy.py`), with the `production` environment's secrets `APEZZI_SITE_URL`, `APEZZI_FTP_HOST`, `APEZZI_FTP_DIRECTORY`, `APEZZI_FTP_USER`, `APEZZI_FTP_PASSWORD`, `APEZZI_DATABASE_DSN`, `APEZZI_DATABASE_USER` and `APEZZI_DATABASE_PASSWORD`; without any of them it deploys nothing and stays green. The deploy writes the database's details to `config.php` next to `sync.php`, which `.htaccess` keeps from browsers (it needs `AllowOverride AuthConfig`). It creates the tables of `server/schema.sql` that are missing and changes none that exist.
+
+After restoring a backup of the database, run `UPDATE spaces SET epoch = RANDOM_BYTES(16);` so that devices pull everything again and push what the backup lacks.
+
 ## Further help
 
 To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

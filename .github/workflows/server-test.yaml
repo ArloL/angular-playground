@@ -1,0 +1,43 @@
+name: Server test
+
+on:
+  workflow_call:
+permissions: {}
+
+jobs:
+  test:
+    name: Server and deploy script
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    services:
+      mysql:
+        image: mysql:8.4.13@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+        env:
+          MYSQL_ROOT_PASSWORD: test
+        ports:
+        - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --password=test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .node-version
+        package-manager-cache: false
+    - name: Test the server
+      env:
+        APEZZI_TEST_DSN: mysql:host=127.0.0.1;port=${{ job.services.mysql.ports['3306'] }}
+        APEZZI_TEST_USER: root
+        APEZZI_TEST_PASSWORD: test
+      run: |
+        php --version
+        server/test.sh
+    - name: Test the deploy script
+      run: python3 scripts/test/test_deploy.py
