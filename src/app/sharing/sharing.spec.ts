@@ -111,6 +111,7 @@ describe('Sharing', () => {
   let server: FakeServer;
 
   beforeEach(() => {
+    localStorage.clear();
     server = new FakeServer();
     vi.stubGlobal('fetch', server.fetch);
   });
@@ -150,6 +151,34 @@ describe('Sharing', () => {
     await phone.start();
     expect(phone.ledger.balance()).toBe(-2500);
     expect(phone.sharing.status()?.state).toBe('synced');
+  });
+
+  it('keeps a typed expense over joining, for the same places', async () => {
+    const link = await sharedByRobin();
+    const phone = new Phone();
+    await phone.start();
+    await phone.ledger.savePeople(['Sam', 'Robin'], 0);
+    await phone.settled();
+    await phone.click('nav-settings');
+    await phone.click('nav-home');
+    await phone.fill('amount-input', '30');
+    await phone.click('payer-button', 1);
+    await phone.click('split-exact-button');
+    await phone.fill('share-input', '12', 1);
+    await phone.click('nav-settings');
+    await phone.paste(link);
+    const sam = phone
+      .all('join-as-button')
+      .findIndex((button) => button.textContent?.includes('Sam'));
+    await phone.click('join-as-button', sam);
+
+    const [me, robin] = phone.all('payer-button');
+    expect(me.textContent).toContain('Sam');
+    expect(robin.getAttribute('aria-pressed')).toBe('true');
+    expect(phone.all<HTMLInputElement>('share-input')[1].value).toBe('12');
+    await phone.click('save-expense-button');
+    // Sam owed 25.00 before and now 18.00 more.
+    expect(phone.ledger.balance()).toBe(-4300);
   });
 
   it('asks before it replaces expenses, and leaves none behind', async () => {

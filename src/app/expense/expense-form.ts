@@ -1,7 +1,9 @@
 import {
   Component,
   computed,
+  effect,
   inject,
+  Injector,
   input,
   OnInit,
   output,
@@ -11,7 +13,7 @@ import { SaveError } from '../confirm/save-error';
 import { AmountField } from '../input/amount-field';
 import { DoneKey } from '../input/done-key';
 import { CATEGORIES } from '../ledger/categories';
-import { chosenPerson } from '../ledger/chosen-person';
+import { chosenPerson, samePlace } from '../ledger/chosen-person';
 import { Ledger, People } from '../ledger/ledger';
 import {
   formatInput,
@@ -23,15 +25,7 @@ import { MoneyPipe } from '../ledger/money-pipe';
 import { PlainDate } from '../ledger/plain-date';
 import { Expense, RecordId, Row, Shares, totalOf } from '../ledger/records';
 import { Today } from '../ledger/today';
-
-interface ChosenShare {
-  readonly id: RecordId;
-  /** Null as stored. */
-  readonly text: string | null;
-  readonly cents: number | null;
-  /** Null until an amount it fits into has been entered. */
-  readonly total: number | null;
-}
+import { ChosenShare, Draft, FormDraft } from './form-draft';
 
 /** Enters an expense, or edits the one given. */
 @Component({
@@ -43,6 +37,8 @@ interface ChosenShare {
 export class ExpenseForm implements OnInit {
   private ledger = inject(Ledger);
   private today = inject(Today);
+  private formDraft = inject(FormDraft);
+  private injector = inject(Injector);
 
   public readonly people = input.required<People>();
   public readonly expense = input<Row<Expense> | null>(null);
@@ -59,7 +55,7 @@ export class ExpenseForm implements OnInit {
   /** Null follows the current day. */
   private chosenDate = signal<PlainDate | null>(null);
   protected date = computed(() => this.chosenDate() ?? this.today.date());
-  protected chosenPayer = chosenPerson(this.people);
+  protected chosenPayer = chosenPerson<{ id: RecordId }>(this.people);
   protected payer = computed(() => (this.chosenPayer() ?? this.people().me).id);
   protected exact = signal(false);
   /**
@@ -125,6 +121,29 @@ export class ExpenseForm implements OnInit {
     this.exact() ? refusalOf(this.chosenShare()?.text ?? '') : null,
   );
 
+  /** Null while everything is as in a new form. */
+  private draft = computed<Draft | null>(() => {
+    const { me, other } = this.people();
+    const draft: Draft = {
+      people: [me.id, other.id],
+      amountText: this.amountText(),
+      category: this.category(),
+      note: this.note(),
+      date: this.chosenDate(),
+      payer: this.chosenPayer()?.id ?? null,
+      exact: this.exact(),
+      share: this.chosenShare(),
+    };
+    const untouched =
+      draft.amountText === '' &&
+      draft.category === CATEGORIES[0].key &&
+      draft.note === '' &&
+      this.date() === this.today.date() &&
+      this.payer() === me.id &&
+      !draft.exact;
+    return untouched ? null : draft;
+  });
+
   protected valid = computed(
     () => (this.amount() ?? 0) > 0 && this.shares() !== null,
   );
@@ -133,7 +152,13 @@ export class ExpenseForm implements OnInit {
     // Read once: a change arriving later must not replace what is typed.
     this.before = this.expense();
     const expense = this.before?.current;
-    if (!expense) return;
+    if (!expense) {
+      this.restore(this.formDraft.read());
+      effect(() => this.formDraft.keep(this.draft()), {
+        injector: this.injector,
+      });
+      return;
+    }
     const amount = totalOf(expense);
     this.amountText.set(formatInput(amount));
     this.category.set(expense.category);
@@ -146,6 +171,24 @@ export class ExpenseForm implements OnInit {
       const cents = expense.shares[id] ?? 0;
       this.chosenShare.set({ id, text: null, cents, total: amount });
     }
+  }
+
+  private restore(draft: Draft | null) {
+    if (!draft) return;
+    const people = this.people();
+    const place = (id: RecordId) => samePlace(id, draft.people[0], people);
+    this.amountText.set(draft.amountText);
+    this.category.set(draft.category);
+    this.note.set(draft.note);
+    this.chosenDate.set(draft.date);
+    this.chosenPayer.set(
+      draft.payer === null ? null : { id: place(draft.payer) },
+    );
+    this.exact.set(draft.exact);
+    this.chosenShare.set(
+      draft.share && { ...draft.share, id: place(draft.share.id) },
+    );
+    this.fixTotal();
   }
 
   protected shareText(id: RecordId): string {
@@ -216,6 +259,8 @@ export class ExpenseForm implements OnInit {
         await this.ledger.updateExpense(this.before, fields);
       } else {
         await this.ledger.addExpense(fields);
+        // Not left to the effect, which is gone if home was left meanwhile.
+        this.formDraft.keep(null);
         this.clear();
       }
       this.saved.emit();

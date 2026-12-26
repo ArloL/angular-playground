@@ -33,7 +33,7 @@ From top to bottom:
 - **Exact amounts:** typing one share replaces it and fills in the other, so that both always add up to the amount. Clearing it brings back the share from before.
 - **A share typed before the amount** counts once the amount is there. If it is larger, `12.00 € > 10.00 €` says why saving is blocked.
 - **Changing the total after the shares** blocks saving, also when editing, and shows `12.00 € + 48.00 € ≠ 70.00 €` until a share is typed again. Otherwise one person would get the whole difference unnoticed.
-- **Unclear amounts are refused**, not guessed: `1.234` could be a thousand or one and a bit, so `1.23 € / 1,234.00 € ?` appears. `1.234,56` and `1,234.56` are clear, and a pasted `€` does no harm.
+- **Unclear amounts are refused**, not guessed: `1.234` could be a thousand or one and a bit, so `1.23 € / 1,234.00 € ?` appears. `12 40` is refused too. `1.234,56`, `1,234.56` and `1 234,56` are clear, and a pasted `€` does no harm.
 - Every field can be edited later. Deleting asks first.
 
 ## Settling up
@@ -70,6 +70,8 @@ Writes everything except deleted entries and the private link to `apezzi-<date>.
 Only the button saves. Enter, or the keyboard's done key, closes the keyboard.
 
 A failed save shows an error, keeps what was entered and can be tried again.
+
+What is typed into the entry form on home stays on this phone until it is saved, also when home is left or the app is closed, whereas an edit, names or a starting balance left without saving are dropped.
 
 ## Version
 
