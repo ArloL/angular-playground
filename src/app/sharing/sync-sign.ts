@@ -7,6 +7,8 @@ interface Sign {
   readonly label: string;
   readonly tone: string;
   readonly count?: number;
+  /** Waiting won't help. */
+  readonly stuck?: boolean;
 }
 
 /** Shows when changes wait or sync has stopped, and nothing otherwise. */
@@ -53,6 +55,7 @@ export function signOf({
       icon: 'fa-triangle-exclamation',
       label: 'The phones do not match',
       tone: 'has-text-danger',
+      stuck: true,
     };
   }
   if (held > 0) {

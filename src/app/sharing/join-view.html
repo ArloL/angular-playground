@@ -57,8 +57,11 @@
         <apezzi-save-error />
       }
     } @else {
-      <progress class="progress is-primary" aria-label="Loading"></progress>
-      @if (trouble(); as sign) {
+      @let sign = trouble();
+      @if (!sign?.stuck) {
+        <progress class="progress is-primary" aria-label="Loading"></progress>
+      }
+      @if (sign) {
         <p
           [class]="'mb-4 ' + sign.tone"
           role="status"
