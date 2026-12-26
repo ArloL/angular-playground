@@ -220,7 +220,10 @@ describe('Sharing', () => {
       vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
       const phone = await sharer(lower, higher);
       expect(phone.all('crossed').length).toBe(1);
-      expect(phone.all('share-button').length).toBe(1);
+      const [share] = phone.all('share-button');
+      expect(share.classList).toContain('is-primary');
+      const [anyway] = phone.all('join-anyway-button');
+      expect(anyway.classList).not.toContain('is-primary');
     });
 
     it('still joins the other one if told to', async () => {
