@@ -98,13 +98,16 @@
 @if (asking()) {
   <apezzi-confirm-dialog
     label="Replace what is on this phone"
-    icon="fa-trash"
+    icon="fa-link"
     tone="is-danger"
     [action]="joinAsAsked"
     (dismissed)="asking.set(null)"
   >
     <div class="has-text-danger" data-testid="replaced">
       <p class="is-size-4">
+        <span class="icon" aria-hidden="true">
+          <i class="fa-solid fa-user-check"></i>
+        </span>
         <span class="icon" role="img" aria-label="On this phone, deleted">
           <i class="fa-solid fa-trash"></i>
         </span>
