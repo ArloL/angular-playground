@@ -229,16 +229,7 @@ describe('Sharing', () => {
       expect(phone.all('crossed').length).toBe(1);
       const [share] = phone.all('share-button');
       expect(share.classList).toContain('is-primary');
-      const [anyway] = phone.all('join-anyway-button');
-      expect(anyway.classList).not.toContain('is-primary');
-    });
-
-    it('still joins the other one if told to', async () => {
-      await sharer(higher, lower);
-      const phone = await sharer(lower, higher);
-      await phone.click('join-anyway-button');
-      await phone.click('join-as-button');
-      expect(phone.ledger.invite()?.space).toBe(higher.space);
+      expect(phone.all('join-as-button').length).toBe(0);
     });
   });
 
