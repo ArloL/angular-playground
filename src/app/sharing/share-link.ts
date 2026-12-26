@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { SaveError } from '../confirm/save-error';
 import { Sharing } from './sharing';
 
@@ -13,6 +13,7 @@ import { Sharing } from './sharing';
     <button
       type="button"
       class="button is-fullwidth"
+      [class.is-primary]="main()"
       [class.is-loading]="busy()"
       [disabled]="busy()"
       [attr.aria-label]="
@@ -33,6 +34,9 @@ import { Sharing } from './sharing';
 })
 export class ShareLink {
   private sharing = inject(Sharing);
+
+  /** Whether it is what to do here, rather than one thing among others. */
+  public readonly main = input(false);
 
   protected busy = signal(false);
   protected copied = signal(false);
