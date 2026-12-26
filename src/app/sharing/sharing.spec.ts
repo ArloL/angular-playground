@@ -160,6 +160,8 @@ describe('Sharing', () => {
     expect(phone.all('replaced')[0].textContent).toContain('2');
     expect(phone.all('replacement')[0].textContent).toContain('1');
     expect(phone.ledger.entries().length).toBe(2);
+    const [confirm] = phone.all('confirm-button');
+    expect(confirm.querySelector('.fa-link')).not.toBeNull();
 
     await phone.click('confirm-button');
     expect(phone.ledger.entries().length).toBe(1);
