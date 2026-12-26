@@ -90,6 +90,9 @@ export class HttpTransport {
     for (const [name, value] of Object.entries(query)) {
       url.searchParams.set(name, value);
     }
+    // Angular's service worker stores the app only once it has had no request
+    // for 5 s, and syncing asks more often than that.
+    url.searchParams.set('ngsw-bypass', '');
     const abort = new AbortController();
     const cancel = () => abort.abort();
     if (this.signal.aborted) {
