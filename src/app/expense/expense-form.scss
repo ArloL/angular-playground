@@ -26,6 +26,10 @@
   white-space: nowrap;
 }
 
+.refusal {
+  overflow-wrap: anywhere;
+}
+
 // The placeholder is the share in effect, not a hint.
 .share::placeholder {
   color: var(--bulma-input-color);

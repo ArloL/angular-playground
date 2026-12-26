@@ -15,7 +15,11 @@
 @use 'bulma/sass/elements/progress';
 
 // Form
-@use 'bulma/sass/form/shared';
+// Borders at 3:1 and placeholders at 4.5:1 against the background.
+@use 'bulma/sass/form/shared' with (
+  $input-border-l: 46%,
+  $input-placeholder-color: hsl(221deg 14% 60%)
+);
 @use 'bulma/sass/form/input-textarea';
 @use 'bulma/sass/form/tools';
 

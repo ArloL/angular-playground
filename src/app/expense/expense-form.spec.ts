@@ -33,7 +33,7 @@ describe('ExpenseForm', () => {
       field.dispatchEvent(new Event('input'));
       await fixture.whenStable();
     }
-    field.dispatchEvent(new Event('change'));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
     await fixture.whenStable();
   }
 

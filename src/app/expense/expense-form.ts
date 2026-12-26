@@ -8,11 +8,17 @@ import {
   signal,
 } from '@angular/core';
 import { SaveError } from '../confirm/save-error';
+import { AmountField } from '../input/amount-field';
 import { DoneKey } from '../input/done-key';
 import { CATEGORIES } from '../ledger/categories';
 import { chosenPerson } from '../ledger/chosen-person';
 import { Ledger, People } from '../ledger/ledger';
-import { formatInput, parseCents, splitInHalf } from '../ledger/money';
+import {
+  formatInput,
+  parseCents,
+  refusalOf,
+  splitInHalf,
+} from '../ledger/money';
 import { MoneyPipe } from '../ledger/money-pipe';
 import { PlainDate } from '../ledger/plain-date';
 import { Expense, RecordId, Row, Shares, totalOf } from '../ledger/records';
@@ -30,7 +36,7 @@ interface ChosenShare {
 /** Enters an expense, or edits the one given. */
 @Component({
   selector: 'apezzi-expense-form',
-  imports: [DoneKey, MoneyPipe, SaveError],
+  imports: [AmountField, DoneKey, MoneyPipe, SaveError],
   templateUrl: './expense-form.html',
   styleUrl: './expense-form.scss',
 })
@@ -68,10 +74,6 @@ export class ExpenseForm implements OnInit {
   protected failed = signal(false);
 
   protected amount = computed(() => parseCents(this.amountText()));
-
-  protected amountUnclear = computed(
-    () => this.amountText().trim() !== '' && this.amount() === null,
-  );
 
   /** Null while they can't add up to the amount. */
   protected shares = computed<Shares | null>(() => {
@@ -117,6 +119,11 @@ export class ExpenseForm implements OnInit {
       ? cents
       : null;
   });
+
+  /** Why the typed share can't be read. */
+  protected unclearShare = computed(() =>
+    this.exact() ? refusalOf(this.chosenShare()?.text ?? '') : null,
+  );
 
   protected valid = computed(
     () => (this.amount() ?? 0) > 0 && this.shares() !== null,

@@ -57,6 +57,9 @@ describe('AppComponent', () => {
     });
     fixture = TestBed.createComponent(AppComponent);
     TestBed.inject(Router).initialNavigation();
+    // Longer than `settled` on a busy machine.
+    const ledger = TestBed.inject(Ledger);
+    await vi.waitUntil(() => ledger.state() === 'ready');
     await settled();
   });
 
@@ -74,7 +77,9 @@ describe('AppComponent', () => {
     await type('name-input', 'Robin');
     await type('name-input', ' Robin ', 1);
     expect(save().disabled).toBe(true);
+    expect(all('same-names')[0].textContent).toMatch(/Robin = Robin/);
     await type('name-input', 'Sam', 1);
+    expect(all('same-names').length).toBe(0);
     await click('me-button', 1);
     await click('save-people-button');
     expect(all('amount-input').length).toBe(1);
@@ -214,7 +219,7 @@ describe('AppComponent', () => {
     const [date] = all<HTMLInputElement>('date-input');
     const today = date.value;
     date.value = '';
-    date.dispatchEvent(new Event('change'));
+    date.dispatchEvent(new Event('change', { bubbles: true }));
     await fixture.whenStable();
     expect(date.value).toBe(today);
   });
@@ -227,5 +232,29 @@ describe('AppComponent', () => {
         true,
       );
     }
+  });
+
+  it('says why an amount is refused', async () => {
+    await enterNames();
+    const reason = () => all('amount-refusal')[0]?.textContent?.trim();
+    await type('amount-input', '1.234');
+    expect(reason()).toMatch(/1\.23.*\/.*1,234\.00/);
+    // Could still become 0.50, until the field is left.
+    await type('amount-input', '0');
+    expect(reason()).toBeUndefined();
+    all('amount-input')[0].dispatchEvent(
+      new Event('change', { bubbles: true }),
+    );
+    await fixture.whenStable();
+    expect(reason()).toMatch(/^> 0\.00/);
+    await type('amount-input', '12.40 €');
+    expect(reason()).toBeUndefined();
+    expect(all<HTMLButtonElement>('save-expense-button')[0].disabled).toBe(
+      false,
+    );
+
+    await click('split-exact-button');
+    await type('share-input', '1.234');
+    expect(all('share-refusal')[0].textContent).toContain('1,234.00');
   });
 });

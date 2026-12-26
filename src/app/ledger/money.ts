@@ -1,14 +1,17 @@
-/** At most 999,999,999.99, far inside the safe integers. */
+/** Far inside the safe integers. */
+const MAX = 99_999_999_999;
+/** At most `MAX`. */
 const PLAIN = /^(\d{0,9})(?:[.,](\d{0,2}))?$/;
 const GROUPED =
   /^(\d{1,3})(?:([.,])\d{3})(?:\2\d{3})?(?:(?!\2)[.,](\d{0,2}))?$/;
 
 /**
- * Reads an amount as typed into integer cents; comma and point both work.
+ * Reads an amount as typed into integer cents; comma and point both work, a € may be
+ * there.
  * Returns null for anything unclear, such as `1.234`, instead of guessing.
  */
 export function parseCents(text: string): number | null {
-  const typed = text.replace(/\s/g, '');
+  const typed = withoutEuro(text);
   const plain = PLAIN.exec(typed);
   if (plain && /\d/.test(typed)) {
     return toCents(plain[1], plain[2]);
@@ -19,6 +22,36 @@ export function parseCents(text: string): number | null {
     return toCents(whole.replace(/[.,]/g, ''), grouped[3]);
   }
   return null;
+}
+
+/**
+ * Why an amount is refused, by what it could mean: `1.23 € / 1,234.00 € ?`.
+ * Null if it is clear, or empty.
+ */
+export function refusalOf(
+  text: string,
+  locale = navigator.language,
+): string | null {
+  if (text.trim() === '' || parseCents(text) !== null) return null;
+  const typed = withoutEuro(text);
+  const decimal = /^(\d+)[.,](\d{2})\d+$/.exec(typed);
+  const whole = /^(\d+|\d{1,3}([.,])\d{3}(\2\d{3})*)$/.test(typed);
+  const readings = [
+    ...(decimal ? [toCents(decimal[1], decimal[2])] : []),
+    ...(whole ? [toCents(typed.replace(/[.,]/g, ''))] : []),
+  ];
+  const least = readings[0];
+  if (least === undefined) {
+    const shown = typed.length > 20 ? `${typed.slice(0, 20)}…` : typed;
+    return `${shown} ≠ ${formatMoney(0, locale)}`;
+  }
+  return least > MAX
+    ? `${formatMoney(least, locale)} > ${formatMoney(MAX, locale)}`
+    : `${readings.map((cents) => formatMoney(cents, locale)).join(' / ')} ?`;
+}
+
+function withoutEuro(text: string): string {
+  return text.replace(/\s/g, '').replace(/^€|€$/, '');
 }
 
 function toCents(whole: string, fraction = ''): number {

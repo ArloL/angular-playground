@@ -27,6 +27,7 @@
         <input
           apezziDoneKey
           class="input"
+          [class.is-danger]="same()"
           type="text"
           autocomplete="off"
           autocapitalize="words"
@@ -39,6 +40,15 @@
         />
       </div>
     </div>
+  }
+  @if (same(); as name) {
+    <p
+      class="refusal has-text-danger has-text-centered mb-3"
+      role="alert"
+      data-testid="same-names"
+    >
+      {{ name }} = {{ name }}
+    </p>
   }
   @if (failed()) {
     <apezzi-save-error />
