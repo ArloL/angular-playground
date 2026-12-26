@@ -71,6 +71,8 @@ Only the button saves. Enter, or the keyboard's done key, closes the keyboard.
 
 A failed save shows an error, keeps what was entered and can be tried again.
 
+What is typed into the entry form on home stays on this phone until it is saved, also when home is left or the app is closed, whereas an edit, names or a starting balance left without saving are dropped.
+
 ## Version
 
 The settings show when the app was built. The button beside it looks for a newer version and answers with a check mark if there is none, or a pulled plug if the check failed. An update that the app fetched by itself is offered at once.

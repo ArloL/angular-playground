@@ -15,9 +15,16 @@ export function chosenPerson<T extends { readonly id: RecordId }>(
     computation: (now, previous) => {
       const choice = previous?.value;
       if (!choice) return null;
-      if ([now.me.id, now.other.id].includes(choice.id)) return choice;
-      const wasMe = choice.id === previous.source.me.id;
-      return { ...choice, id: wasMe ? now.me.id : now.other.id };
+      return {
+        ...choice,
+        id: samePlace(choice.id, previous.source.me.id, now),
+      };
     },
   });
+}
+
+/** Who has the place now that `id` had when I was `me`. */
+export function samePlace(id: RecordId, me: RecordId, now: People): RecordId {
+  if (id === now.me.id || id === now.other.id) return id;
+  return id === me ? now.me.id : now.other.id;
 }

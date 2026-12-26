@@ -242,6 +242,85 @@ test(
   },
 );
 
+test(
+  'the entry form keeps what was typed until it is saved',
+  { tag: '@storage' },
+  async ({ page }) => {
+    await enterNames(page);
+    await page.getByTestId('amount-input').fill('30');
+    await page.getByTestId('category-car-button').click();
+    await page.getByTestId('note-input').fill('Fuel');
+    await page.getByTestId('payer-button').last().click();
+    await page.getByTestId('date-input').fill('2026-03-14');
+    await page.getByTestId('split-exact-button').click();
+    await page.getByTestId('share-input').first().fill('12');
+
+    const isKept = async (window: Page) => {
+      await expect(window.getByTestId('amount-input')).toHaveValue('30');
+      await expect(window.getByTestId('category-car-button')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(window.getByTestId('note-input')).toHaveValue('Fuel');
+      await expect(window.getByTestId('payer-button').last()).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(window.getByTestId('date-input')).toHaveValue('2026-03-14');
+      await expect(window.getByTestId('share-input').first()).toHaveValue('12');
+    };
+    await page.getByTestId('nav-settings').click();
+    await page.getByTestId('nav-home').click();
+    await isKept(page);
+    await page.reload();
+    await isKept(page);
+
+    // The app is dropped and started again.
+    const again = await page.context().newPage();
+    await page.close();
+    await again.goto('');
+    await isKept(again);
+    await again.getByTestId('save-expense-button').click();
+    await expect(again.getByTestId('expense-link')).toContainText('−12.00');
+    await expect(again.getByTestId('amount-input')).toHaveValue('');
+    await again.reload();
+    await expect(again.getByTestId('expense-link')).toHaveCount(1);
+    await expect(again.getByTestId('amount-input')).toHaveValue('');
+  },
+);
+
+test(
+  'two windows keep a form each',
+  { tag: '@storage' },
+  async ({ page, context }) => {
+    await enterNames(page);
+    await page.getByTestId('amount-input').fill('30');
+    const other = await context.newPage();
+    await other.goto('');
+    await expect(other.getByTestId('amount-input')).toHaveValue('');
+    await other.getByTestId('amount-input').fill('7');
+
+    for (let round = 0; round < 5; round++) {
+      await page.reload();
+      await expect(page.getByTestId('amount-input')).toHaveValue('30');
+      await other.reload();
+      await expect(other.getByTestId('amount-input')).toHaveValue('7');
+    }
+    // Not the later one, though its window is gone.
+    await other.close();
+    await page.reload();
+    await expect(page.getByTestId('amount-input')).toHaveValue('30');
+
+    const next = await context.newPage();
+    await next.goto('');
+    await expect(next.getByTestId('amount-input')).toHaveValue('7');
+    await next.getByTestId('save-expense-button').click();
+    await expect(next.getByTestId('amount-input')).toHaveValue('');
+    await page.reload();
+    await expect(page.getByTestId('amount-input')).toHaveValue('30');
+  },
+);
+
 test('icons are served, and not from the /icons/ that Apache claims', async ({
   request,
 }) => {
