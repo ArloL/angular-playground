@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, OnInit } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Ledger } from './ledger/ledger';
 import { PeopleForm } from './people/people-form';
+import { AppUpdate } from './settings/app-update';
 import { InviteField } from './sharing/invite-field';
 import { JoinView } from './sharing/join-view';
 import { Sharing } from './sharing/sharing';
@@ -36,6 +37,7 @@ export class AppComponent implements OnInit {
   });
 
   constructor() {
+    inject(AppUpdate); // Listens from now on.
     // Otherwise the browser may clear the data when space runs low.
     const asking = effect(() => {
       if (this.people()) {
