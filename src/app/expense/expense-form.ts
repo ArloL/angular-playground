@@ -8,6 +8,7 @@ import {
   OnInit,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { SaveError } from '../confirm/save-error';
 import { AmountField } from '../input/amount-field';
@@ -23,7 +24,14 @@ import {
 } from '../ledger/money';
 import { MoneyPipe } from '../ledger/money-pipe';
 import { PlainDate } from '../ledger/plain-date';
-import { Expense, RecordId, Row, Shares, totalOf } from '../ledger/records';
+import {
+  Expense,
+  newId,
+  RecordId,
+  Row,
+  Shares,
+  totalOf,
+} from '../ledger/records';
 import { Today } from '../ledger/today';
 import { ChosenShare, Draft, FormDraft } from './form-draft';
 
@@ -52,9 +60,12 @@ export class ExpenseForm implements OnInit {
   protected amountText = signal('');
   protected category = signal(CATEGORIES[0].key);
   protected note = signal('');
-  /** Null follows the current day. */
   private chosenDate = signal<PlainDate | null>(null);
-  protected date = computed(() => this.chosenDate() ?? this.today.date());
+  /** The day of a new expense, however late it is saved. */
+  private typedOn = signal<PlainDate | null>(null);
+  protected date = computed(
+    () => this.chosenDate() ?? this.typedOn() ?? this.today.date(),
+  );
   protected chosenPayer = chosenPerson<{ id: RecordId }>(this.people);
   protected payer = computed(() => (this.chosenPayer() ?? this.people().me).id);
   protected exact = signal(false);
@@ -63,6 +74,8 @@ export class ExpenseForm implements OnInit {
    * `total` it was meant for. With another total neither share counts any more.
    */
   private chosenShare = chosenPerson<ChosenShare>(this.people);
+  /** The id a new expense will have. */
+  private newId = signal(newId());
   /** The expense as this form was filled from it. */
   private before: Row<Expense> | null = null;
 
@@ -121,27 +134,29 @@ export class ExpenseForm implements OnInit {
     this.exact() ? refusalOf(this.chosenShare()?.text ?? '') : null,
   );
 
-  /** Null while everything is as in a new form. */
+  /** The rest alone, such as another payer, is no entry yet. */
+  private typed = computed(
+    () =>
+      this.amountText().trim() !== '' ||
+      this.note().trim() !== '' ||
+      this.chosenShare() !== null,
+  );
+
   private draft = computed<Draft | null>(() => {
+    if (!this.typed()) return null;
     const { me, other } = this.people();
-    const draft: Draft = {
+    return {
+      id: this.newId(),
       people: [me.id, other.id],
       amountText: this.amountText(),
       category: this.category(),
       note: this.note(),
+      typedOn: this.typedOn(),
       date: this.chosenDate(),
       payer: this.chosenPayer()?.id ?? null,
       exact: this.exact(),
       share: this.chosenShare(),
     };
-    const untouched =
-      draft.amountText === '' &&
-      draft.category === CATEGORIES[0].key &&
-      draft.note === '' &&
-      this.date() === this.today.date() &&
-      this.payer() === me.id &&
-      !draft.exact;
-    return untouched ? null : draft;
   });
 
   protected valid = computed(
@@ -154,9 +169,7 @@ export class ExpenseForm implements OnInit {
     const expense = this.before?.current;
     if (!expense) {
       this.restore(this.formDraft.read());
-      effect(() => this.formDraft.keep(this.draft()), {
-        injector: this.injector,
-      });
+      this.followDraft();
       return;
     }
     const amount = totalOf(expense);
@@ -173,13 +186,48 @@ export class ExpenseForm implements OnInit {
     }
   }
 
+  private followDraft() {
+    const { injector } = this;
+    // Saved already, but home was left meanwhile, or the app was killed.
+    effect(
+      () => {
+        if (this.ledger.has(this.newId())) untracked(() => this.clear());
+      },
+      { injector },
+    );
+    effect(
+      () => {
+        const typed = this.typed();
+        untracked(() =>
+          this.typedOn.update((day) =>
+            typed ? (day ?? this.today.refresh()) : null,
+          ),
+        );
+      },
+      { injector },
+    );
+    // What was given up yesterday must not shape the next entry.
+    effect(
+      () => {
+        this.today.date();
+        untracked(() => {
+          if (!this.typed()) this.clear();
+        });
+      },
+      { injector },
+    );
+    effect(() => this.formDraft.keep(this.draft()), { injector });
+  }
+
   private restore(draft: Draft | null) {
     if (!draft) return;
     const people = this.people();
     const place = (id: RecordId) => samePlace(id, draft.people[0], people);
+    this.newId.set(draft.id);
     this.amountText.set(draft.amountText);
     this.category.set(draft.category);
     this.note.set(draft.note);
+    this.typedOn.set(draft.typedOn);
     this.chosenDate.set(draft.date);
     this.chosenPayer.set(
       draft.payer === null ? null : { id: place(draft.payer) },
@@ -258,7 +306,7 @@ export class ExpenseForm implements OnInit {
       if (this.before) {
         await this.ledger.updateExpense(this.before, fields);
       } else {
-        await this.ledger.addExpense(fields);
+        await this.ledger.addExpense(fields, this.newId());
         // Not left to the effect, which is gone if home was left meanwhile.
         this.formDraft.keep(null);
         this.clear();
@@ -273,10 +321,12 @@ export class ExpenseForm implements OnInit {
   }
 
   private clear() {
+    this.newId.set(newId());
     this.amountText.set('');
     this.category.set(CATEGORIES[0].key);
     this.note.set('');
     this.chosenDate.set(null);
+    this.typedOn.set(null);
     this.chosenPayer.set(null);
     this.chooseSplit(false);
   }

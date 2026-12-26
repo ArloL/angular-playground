@@ -13,11 +13,14 @@ export interface ChosenShare {
 
 /** What was typed on home. Kept as JSON: with another shape, change `KEY`. */
 export interface Draft {
+  /** Of the expense it becomes: once that is stored, the draft is done. */
+  readonly id: RecordId;
   /** Me and the other when it was typed; joining replaces both. */
   readonly people: readonly [RecordId, RecordId];
   readonly amountText: string;
   readonly category: string;
   readonly note: string;
+  readonly typedOn: PlainDate | null;
   /** This and the payer are null until chosen. */
   readonly date: PlainDate | null;
   readonly payer: RecordId | null;
@@ -55,7 +58,7 @@ export class FormDraft {
     return this.current;
   }
 
-  /** Null once it is saved or emptied. */
+  /** Null once it is saved or nothing is typed any more. */
   public keep(draft: Draft | null): void {
     this.current = draft;
     try {

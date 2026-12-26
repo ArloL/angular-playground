@@ -159,15 +159,28 @@ export class Ledger implements SyncStore {
     });
   }
 
-  public async addExpense(fields: ExpenseFields): Promise<void> {
+  /** Whether it was ever stored, even if it is deleted by now. */
+  public has(id: RecordId): boolean {
+    return this.rows().has(id);
+  }
+
+  /** Does nothing if `id` is stored already, so that a repeat can't add two. */
+  public async addExpense(
+    fields: ExpenseFields,
+    id: RecordId = newId(),
+  ): Promise<void> {
     await this.write({
-      add: [
-        newRow<Expense>({
-          format: 1,
-          kind: 'expense',
-          ...fields,
-          created: Date.now(),
-        }),
+      edit: [
+        {
+          id,
+          apply: (current) =>
+            current ?? {
+              format: 1,
+              kind: 'expense',
+              ...fields,
+              created: Date.now(),
+            },
+        },
       ],
       needs: [fields.payer, ...Object.keys(fields.shares)],
     });
