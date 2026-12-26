@@ -49,6 +49,7 @@ describe('AppComponent', () => {
 
   beforeEach(async () => {
     globalThis.indexedDB = new IDBFactory();
+    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
@@ -256,5 +257,45 @@ describe('AppComponent', () => {
     await click('split-exact-button');
     await type('share-input', '1.234');
     expect(all('share-refusal')[0].textContent).toContain('1,234.00');
+  });
+
+  it('drops the draft of an expense that is saved after leaving', async () => {
+    await enterNames();
+    await type('amount-input', '12.50');
+    all('save-expense-button')[0].click();
+    await click('nav-settings');
+    await click('nav-home');
+    expect(all('expense-link').length).toBe(1);
+    expect(all<HTMLInputElement>('amount-input')[0].value).toBe('');
+  });
+
+  it('keeps the draft when saving fails', async () => {
+    await enterNames();
+    await type('amount-input', '12.50');
+    const put = failWrites();
+    await click('save-expense-button');
+    put.mockRestore();
+    await click('nav-settings');
+    await click('nav-home');
+    expect(all<HTMLInputElement>('amount-input')[0].value).toBe('12.50');
+  });
+
+  it('keeps no draft of an untouched form, nor of an edit', async () => {
+    await enterNames();
+    expect(localStorage.length).toBe(0);
+    await type('amount-input', '1');
+    expect(localStorage.length).toBe(1);
+    await type('amount-input', '');
+    await click('payer-button', 1);
+    await click('payer-button', 0);
+    expect(localStorage.length).toBe(0);
+
+    await type('amount-input', '10');
+    await click('save-expense-button');
+    await click('expense-link');
+    await type('note-input', 'Bread');
+    expect(localStorage.length).toBe(0);
+    await click('nav-home');
+    expect(all<HTMLInputElement>('note-input')[0].value).toBe('');
   });
 });

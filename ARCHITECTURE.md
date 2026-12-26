@@ -49,6 +49,7 @@ The phones merge records field by field against the last common version. Hence:
 
 - `AppComponent` shows progress while loading, a retry when loading fails, the names form until there are two people, and the routes after that. Views can rely on loaded data.
 - `ExpenseForm` serves both entry and editing. It reads its expense once, so a change arriving from elsewhere can't replace what is being typed, and compares with that same reading when it saves, so that it can't undo such a change either. The forms in the settings follow such changes field by field until something is typed.
+- `FormDraft` keeps what is typed on home in `localStorage`, which is written at once, before iOS can drop the app. Each window keeps its own draft and holds a Web Lock on it, so that a new window takes over only drafts whose window is gone.
 - Actions that need a confirmation use `ConfirmDialog`, which stays open with an error if the action fails.
 - Bulma through SCSS; `src/styles.scss` imports only the modules in use. Dark and mobile only.
 - **Icons only**, wrapped in `<span class="icon">`, with an `aria-label` where they carry meaning.
