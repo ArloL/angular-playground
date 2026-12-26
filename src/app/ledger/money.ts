@@ -4,6 +4,8 @@ const MAX = 99_999_999_999;
 const PLAIN = /^(\d{0,9})(?:[.,](\d{0,2}))?$/;
 const GROUPED =
   /^(\d{1,3})(?:([.,])\d{3})(?:\2\d{3})?(?:(?!\2)[.,](\d{0,2}))?$/;
+/** Spaces between thousands; the narrow and no-break ones are in `\s` too. */
+const SPACED = /^\d{1,3}(?:\s\d{3})+(?:[.,]\d*)?$/;
 
 /**
  * Reads an amount as typed into integer cents; comma and point both work, a € may be
@@ -11,7 +13,7 @@ const GROUPED =
  * Returns null for anything unclear, such as `1.234`, instead of guessing.
  */
 export function parseCents(text: string): number | null {
-  const typed = withoutEuro(text);
+  const typed = bare(text);
   const plain = PLAIN.exec(typed);
   if (plain && /\d/.test(typed)) {
     return toCents(plain[1], plain[2]);
@@ -33,11 +35,15 @@ export function refusalOf(
   locale = navigator.language,
 ): string | null {
   if (text.trim() === '' || parseCents(text) !== null) return null;
-  const typed = withoutEuro(text);
+  const typed = bare(text);
   const decimal = /^(\d+)[.,](\d{2})\d+$/.exec(typed);
+  const spaced = /^(\d+)\s(\d{2})$/.exec(typed);
   const whole = /^(\d+|\d{1,3}([.,])\d{3}(\2\d{3})*)$/.test(typed);
   const readings = [
     ...(decimal ? [toCents(decimal[1], decimal[2])] : []),
+    ...(spaced
+      ? [toCents(spaced[1], spaced[2]), toCents(spaced[1] + spaced[2])]
+      : []),
     ...(whole ? [toCents(typed.replace(/[.,]/g, ''))] : []),
   ];
   const least = readings[0];
@@ -50,8 +56,10 @@ export function refusalOf(
     : `${readings.map((cents) => formatMoney(cents, locale)).join(' / ')} ?`;
 }
 
-function withoutEuro(text: string): string {
-  return text.replace(/\s/g, '').replace(/^€|€$/, '');
+/** Without a € and the spaces that are clear; any other stays, to be refused. */
+function bare(text: string): string {
+  const typed = text.trim().replace(/^€|€$/, '').trim();
+  return SPACED.test(typed) ? typed.replace(/\s/g, '') : typed;
 }
 
 function toCents(whole: string, fraction = ''): number {
