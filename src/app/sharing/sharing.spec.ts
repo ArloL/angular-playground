@@ -54,6 +54,11 @@ class Phone {
     ];
   }
 
+  public count(selector: string): number {
+    const page = this.fixture.nativeElement as HTMLElement;
+    return page.querySelectorAll(selector).length;
+  }
+
   public async click(testId: string, index = 0) {
     this.all(testId)[index].click();
     await this.settled();
@@ -315,6 +320,17 @@ describe('Sharing', () => {
     await phone.paste(inviteLink(document.baseURI, createInvite(server)));
     expect(phone.all('join-as-button').length).toBe(0);
     expect(phone.all('join-trouble').length).toBe(1);
+    expect(phone.count('progress')).toBe(1);
+  });
+
+  it('stops looking busy when the server refuses the link', async () => {
+    const invite = parseInvite(await sharedByRobin())!;
+    const { secret } = createInvite(invite.server);
+    const phone = new Phone();
+    await phone.start();
+    await phone.paste(inviteLink(document.baseURI, { ...invite, secret }));
+    expect(phone.all('join-trouble')[0].className).toContain('danger');
+    expect(phone.count('progress')).toBe(0);
   });
 
   it('refuses an invite to another server', async () => {

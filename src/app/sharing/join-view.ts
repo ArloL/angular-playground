@@ -84,6 +84,7 @@ export class JoinView {
           icon: 'fa-hourglass-half',
           label: 'Nothing here yet, open the app on the other phone',
           tone: '',
+          stuck: false,
         }
       : signOf(status);
   });
