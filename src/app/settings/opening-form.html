@@ -17,10 +17,17 @@
         data-testid="debtor-button"
       >
         <span class="name">{{ person.current.name }}</span>
-        <span class="icon"><i class="fa-solid fa-minus"></i></span>
       </button>
     }
   </div>
+  @if (start(); as amount) {
+    <div class="preview mb-3" data-testid="opening-standing">
+      <span class="icon" role="img" aria-label="Starting balance">
+        <i class="fa-solid fa-flag"></i>
+      </span>
+      <apezzi-standing [balance]="amount" />
+    </div>
+  }
   @let balance = preview();
   @if (balance !== null) {
     <div class="preview mb-3" data-testid="opening-preview">

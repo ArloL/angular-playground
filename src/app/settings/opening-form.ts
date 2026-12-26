@@ -43,9 +43,12 @@ export class OpeningForm {
     this.amountText().trim() === '' ? 0 : parseCents(this.amountText()),
   );
 
+  /** What the other person owes me from before; null while incomplete. */
+  protected start = computed(() => this.effect(this.amount(), this.debtor()));
+
   /** What home will show once this is saved; null while incomplete. */
   protected preview = computed(() => {
-    const entered = this.effect(this.amount(), this.debtor());
+    const entered = this.start();
     const stored = this.ledger.opening()?.current.balance;
     if (entered === null || !stored) return null;
     const before = this.effect(stored.amount, stored.debtor) ?? 0;
