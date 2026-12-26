@@ -1,4 +1,10 @@
-import { formatInput, formatMoney, parseCents, splitInHalf } from './money';
+import {
+  formatInput,
+  formatMoney,
+  parseCents,
+  refusalOf,
+  splitInHalf,
+} from './money';
 
 describe('parseCents', () => {
   for (const [text, cents] of [
@@ -18,6 +24,8 @@ describe('parseCents', () => {
     ['19.99', 1999],
     ['999999999.99', 99999999999],
     ['0', 0],
+    ['12.40\u00a0€', 1240],
+    ['€ 1.234,56', 123456],
   ] as const) {
     it(`reads "${text}" as ${cents}`, () => {
       expect(parseCents(text)).toBe(cents);
@@ -37,11 +45,33 @@ describe('parseCents', () => {
     '1.2.3',
     '1.234.56',
     '9999999999',
+    '€',
+    '1€2',
   ]) {
     it(`refuses "${text}"`, () => {
       expect(parseCents(text)).toBeNull();
     });
   }
+});
+
+describe('refusalOf', () => {
+  for (const [text, reason] of [
+    ['1.234', '1.23 € / 1,234.00 € ?'],
+    ['12,345 €', '12.34 € / 12,345.00 € ?'],
+    ['0.2599', '0.25 € ?'],
+    ['1,234,567', '1,234,567.00 € ?'],
+    ['9999999999', '9,999,999,999.00 € > 999,999,999.99 €'],
+    ['1.2.3', '1.2.3 ≠ 0.00 €'],
+  ] as const) {
+    it(`says why "${text}" is refused`, () => {
+      expect(refusalOf(text, 'en')?.replaceAll('\u00a0', ' ')).toBe(reason);
+    });
+  }
+
+  it('says nothing about clear amounts and none', () => {
+    expect(refusalOf('12.40 €')).toBeNull();
+    expect(refusalOf(' ')).toBeNull();
+  });
 });
 
 describe('formatting', () => {

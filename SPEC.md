@@ -4,7 +4,7 @@ Two people keep their shared expenses in one ledger and see who owes whom. Each 
 
 ## First start
 
-The app's icon and name, then two different names, and which of them this phone belongs to: a person with a check mark is the sign for me, everywhere. No login, no sample data. Both can be changed in the settings.
+The app's icon and name, then two different names, and which of them this phone belongs to: a person with a check mark is the sign for me, everywhere. No login, no sample data. Both can be changed in the settings. The same name twice shows `Robin = Robin`.
 
 Below that a field for the link from the other phone, see [Sharing](#sharing).
 
@@ -33,7 +33,7 @@ From top to bottom:
 - **Exact amounts:** typing one share replaces it and fills in the other, so that both always add up to the amount. Clearing it brings back the share from before.
 - **A share typed before the amount** counts once the amount is there. If it is larger, `12.00 € > 10.00 €` says why saving is blocked.
 - **Changing the total after the shares** blocks saving, also when editing, and shows `12.00 € + 48.00 € ≠ 70.00 €` until a share is typed again. Otherwise one person would get the whole difference unnoticed.
-- **Unclear amounts are refused**, not guessed: `1.234` could be a thousand or one and a bit. `1.234,56` and `1,234.56` are clear.
+- **Unclear amounts are refused**, not guessed: `1.234` could be a thousand or one and a bit, so `1.23 € / 1,234.00 € ?` appears. `1.234,56` and `1,234.56` are clear, and a pasted `€` does no harm.
 - Every field can be edited later. Deleting asks first.
 
 ## Settling up
@@ -57,7 +57,7 @@ What one owed the other before the first entry. Set and corrected in the setting
 - **Both changed the same entry:** changes to different fields are both kept. Of two changes to the same field, or to amount, split and payer, the first to reach the server wins. An edit wins against a deletion made without knowing of it.
 - **A form being filled in** is never changed by what arrives. If its expense was deleted on the other phone, it says so and can't be saved.
 - **Sign** between home and settings, only when something is off: a cloud with the number of changes that wait for a connection; a pulled plug when there is no connection; an arrow when the other phone has a newer version of the app; a red triangle when the phones can't be made to match.
-- **Refused links:** damaged ones, and those that name another server than the app's own.
+- **Refused links:** damaged ones, and those that name another server than the app's own; the field says which it is.
 - Records are encrypted on the phones. The server sees their number, size and times, not their content.
 - A site without the server, such as GitHub Pages, shows none of this.
 

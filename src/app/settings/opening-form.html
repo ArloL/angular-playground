@@ -1,22 +1,10 @@
 <div role="group" aria-label="Starting balance">
-  <div class="field">
-    <div class="control">
-      <input
-        apezziDoneKey
-        class="input has-text-right"
-        [class.is-danger]="amount() === null"
-        type="text"
-        inputmode="decimal"
-        autocomplete="off"
-        aria-label="Starting balance"
-        [attr.aria-invalid]="amount() === null"
-        [placeholder]="0 | money"
-        [value]="amountText()"
-        (input)="typedAmount.set($event.target.value)"
-        data-testid="opening-input"
-      />
-    </div>
-  </div>
+  <apezzi-amount-field
+    label="Starting balance"
+    testId="opening-input"
+    [text]="amountText()"
+    (textChange)="typedAmount.set($event)"
+  />
   <div class="debtors mb-3" role="group" aria-label="Who owes it">
     @for (person of persons(); track person.id) {
       <button

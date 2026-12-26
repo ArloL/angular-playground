@@ -1,23 +1,12 @@
 <div role="group" aria-label="Expense">
-  <div class="field has-addons">
-    <div class="control is-expanded">
-      <input
-        apezziDoneKey
-        class="input is-large has-text-right"
-        [class.is-danger]="amountUnclear()"
-        type="text"
-        inputmode="decimal"
-        autocomplete="off"
-        aria-label="Amount"
-        [attr.aria-invalid]="amountUnclear()"
-        [placeholder]="0 | money"
-        [value]="amountText()"
-        (input)="amountText.set($event.target.value)"
-        (change)="fixTotal()"
-        data-testid="amount-input"
-      />
-    </div>
-  </div>
+  <apezzi-amount-field
+    label="Amount"
+    testId="amount-input"
+    [large]="true"
+    [aboveZero]="true"
+    [(text)]="amountText"
+    (change)="fixTotal()"
+  />
 
   <div class="categories mb-3" role="group" aria-label="Category">
     @for (option of categories; track option.key) {
@@ -156,6 +145,14 @@
       data-testid="share-too-large"
     >
       {{ share | money }} > {{ amount() ?? 0 | money }}
+    </p>
+  } @else if (unclearShare(); as reason) {
+    <p
+      class="refusal has-text-danger has-text-centered mb-3"
+      role="alert"
+      data-testid="share-refusal"
+    >
+      {{ reason }}
     </p>
   }
 

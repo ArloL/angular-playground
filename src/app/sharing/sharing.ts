@@ -10,6 +10,12 @@ export interface OpenedInvite {
   readonly invite: Invite | null;
 }
 
+export interface Refusal {
+  readonly icon: string;
+  readonly label: string;
+  readonly text: string;
+}
+
 /** Keeps a shared ledger in sync, and handles invites to one. */
 @Injectable({ providedIn: 'root' })
 export class Sharing {
@@ -61,6 +67,30 @@ export class Sharing {
     return invite !== null;
   }
 
+  /** Why `accept` refuses a text, without repeating what may be secret. */
+  public refusalOf(text: string): Refusal {
+    const own = place(this.server());
+    const foreign = parseInvite(text);
+    if (foreign) {
+      return {
+        icon: 'fa-link-slash',
+        label: 'This link belongs to another app',
+        text: `${place(foreign.server)} ≠ ${own}`,
+      };
+    }
+    return /#join=./.test(text)
+      ? {
+          icon: 'fa-scissors',
+          label: 'This link is damaged or incomplete',
+          text: `${own}#join=…`,
+        }
+      : {
+          icon: 'fa-link-slash',
+          label: 'This is not the link from the other phone',
+          text: `≠ ${own}#join=…`,
+        };
+  }
+
   public dismiss(): void {
     this.openedInvite.set(null);
   }
@@ -88,4 +118,10 @@ export class Sharing {
     this.scheduler = scheduler;
     scheduler.start();
   }
+}
+
+/** Where the app of a server lies, as in its links. */
+function place(server: string): string {
+  const { host, pathname } = new URL(server);
+  return host + pathname.replace(/[^/]*$/, '');
 }

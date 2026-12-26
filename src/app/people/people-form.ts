@@ -8,6 +8,11 @@ import { Ledger } from '../ledger/ledger';
   selector: 'apezzi-people-form',
   imports: [DoneKey, SaveError],
   templateUrl: './people-form.html',
+  styles: `
+    .refusal {
+      overflow-wrap: anywhere;
+    }
+  `,
 })
 export class PeopleForm {
   private ledger = inject(Ledger);
@@ -31,10 +36,15 @@ export class PeopleForm {
     const [first, second] = this.names();
     return [first.trim(), second.trim()];
   });
+  /** The name, if both have the same one. */
+  protected same = computed(() => {
+    const [first, second] = this.trimmed();
+    return first === second ? first : '';
+  });
   /** Two different names, and something to change. */
   protected savable = computed(() => {
     const [first, second] = this.trimmed();
-    if (first === '' || second === '' || first === second) return false;
+    if (first === '' || second === '' || this.same()) return false;
     const people = this.ledger.people();
     return (
       this.me() !== 0 ||

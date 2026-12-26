@@ -1,17 +1,16 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { SaveError } from '../confirm/save-error';
-import { DoneKey } from '../input/done-key';
+import { AmountField } from '../input/amount-field';
 import { chosenPerson } from '../ledger/chosen-person';
 import { Ledger, People } from '../ledger/ledger';
 import { formatInput, parseCents } from '../ledger/money';
-import { MoneyPipe } from '../ledger/money-pipe';
 import { RecordId } from '../ledger/records';
 import { Standing } from '../payment/standing';
 
 /** What one owed the other before the first entry. */
 @Component({
   selector: 'apezzi-opening-form',
-  imports: [DoneKey, MoneyPipe, SaveError, Standing],
+  imports: [AmountField, SaveError, Standing],
   templateUrl: './opening-form.html',
   styleUrl: './opening-form.scss',
 })

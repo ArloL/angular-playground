@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { DoneKey } from '../input/done-key';
-import { Sharing } from './sharing';
+import { Refusal, Sharing } from './sharing';
 
 /**
  * Takes a pasted invite. An app installed on an iPhone needs it: links open in
@@ -21,31 +21,49 @@ import { Sharing } from './sharing';
           #field
           apezziDoneKey
           class="input"
-          [class.is-danger]="refused()"
+          [class.is-danger]="!!refusal()"
           type="text"
           inputmode="url"
           autocomplete="off"
           autocapitalize="none"
           spellcheck="false"
           aria-label="Paste the link from the other phone"
-          [attr.aria-invalid]="refused()"
+          [attr.aria-invalid]="!!refusal()"
           placeholder="https://…"
           (input)="take(field)"
           data-testid="invite-input"
         />
       </div>
     </div>
+    @if (refusal(); as reason) {
+      <p
+        class="refusal has-text-danger has-text-centered"
+        role="alert"
+        data-testid="invite-refusal"
+      >
+        <span class="icon" role="img" [attr.aria-label]="reason.label">
+          <i [class]="'fa-solid ' + reason.icon"></i>
+        </span>
+        {{ reason.text }}
+      </p>
+    }
+  `,
+  styles: `
+    .refusal {
+      overflow-wrap: anywhere;
+    }
   `,
 })
 export class InviteField {
   private sharing = inject(Sharing);
 
-  protected refused = signal(false);
+  protected refusal = signal<Refusal | null>(null);
 
   protected take(field: HTMLInputElement) {
     const text = field.value;
-    this.refused.set(text.trim() !== '' && !this.sharing.accept(text));
-    if (!this.refused()) {
+    const refused = text.trim() !== '' && !this.sharing.accept(text);
+    this.refusal.set(refused ? this.sharing.refusalOf(text) : null);
+    if (!refused) {
       field.value = '';
     }
   }

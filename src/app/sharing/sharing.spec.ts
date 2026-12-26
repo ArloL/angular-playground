@@ -68,7 +68,7 @@ class Phone {
     const field = this.all<HTMLInputElement>(testId)[index];
     field.value = text;
     field.dispatchEvent(new Event('input'));
-    field.dispatchEvent(new Event('change'));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
     await this.settled();
   }
 
@@ -344,6 +344,15 @@ describe('Sharing', () => {
     const [field] = phone.all<HTMLInputElement>('invite-input');
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(phone.all('join-view').length).toBe(0);
+    const reason = () => phone.all('invite-refusal')[0].textContent;
+    expect(reason()).toContain('elsewhere.example/ ≠ ');
+    await phone.paste(foreign.slice(0, -9));
+    expect(reason()).toMatch(/\S+#join=…/);
+    expect(reason()).not.toContain('≠');
+    await phone.paste('nonsense');
+    expect(reason()).toMatch(/≠ \S+#join=…/);
+    await phone.paste('');
+    expect(phone.all('invite-refusal').length).toBe(0);
 
     phone.sharing.open(foreign);
     await phone.settled();
