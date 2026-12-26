@@ -61,4 +61,5 @@ Hash-based, since GitHub Pages can't rewrite paths: `/`, `/expense/:id`, `/payme
 
 - The icons are in `app-icons/`, because stock Apache maps `/icons/` to a folder of its own.
 - The service worker prefetches the app, fonts and icons, and runs in production builds only.
+- Requests to `sync.php` bypass it (`ngsw-bypass`). It puts storing the app off until 5 s pass without a request, for up to 30 s, and sync asks every 5 s. A localhost build doesn't wait, so try this under another host name.
 - It works only if the build's base href is the path it is served under: use `make build`, not `npm run build`, to try the app offline.
