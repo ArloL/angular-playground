@@ -128,7 +128,11 @@ test('starting balance, corrected and exported', async ({ page }) => {
   await page.getByTestId('nav-settings').click();
   await page.getByTestId('opening-input').fill('42');
   await expect(page.getByTestId('save-opening-button')).toBeDisabled();
+  await expect(page.getByTestId('opening-standing')).toHaveCount(0);
   await page.getByTestId('debtor-button').first().click();
+  await expect(page.getByTestId('opening-standing')).toHaveText(
+    /Robin\s*−42\.00.*Sam\s*\+42\.00/,
+  );
   await expect(page.getByTestId('opening-preview')).toHaveText(
     /Robin\s*−42\.00.*Sam\s*\+42\.00/,
   );
