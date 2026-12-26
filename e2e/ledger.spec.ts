@@ -218,6 +218,30 @@ test('an edit leaves alone what was changed elsewhere', async ({ page }) => {
   await expect(page.getByTestId('expense-link')).toContainText('20.00');
 });
 
+test(
+  'the list keeps its place after an edit',
+  { tag: '@keyboard' },
+  async ({ page }) => {
+    await enterNames(page);
+    for (let day = 1; day <= 12; day++) {
+      const date = `2026-03-${String(day).padStart(2, '0')}`;
+      await page.getByTestId('date-input').fill(date);
+      await addExpense(page, '10', `Day ${day}.`);
+    }
+    const entry = page.getByTestId('expense-link').filter({ hasText: 'Day 3.' });
+    await entry.scrollIntoViewIfNeeded();
+    const place = await page.evaluate(() => window.scrollY);
+    expect(place).toBeGreaterThan(300);
+    await entry.click();
+    await page.getByTestId('note-input').fill('Rolls');
+    await page.getByTestId('save-expense-button').click();
+    await expect(
+      page.getByTestId('expense-link').filter({ hasText: 'Rolls' }),
+    ).toBeInViewport();
+    expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(place, -1);
+  },
+);
+
 test('icons are served, and not from the /icons/ that Apache claims', async ({
   request,
 }) => {

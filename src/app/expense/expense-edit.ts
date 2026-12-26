@@ -6,8 +6,9 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { ConfirmDialog } from '../confirm/confirm-dialog';
+import { WayHome } from '../home/way-home';
 import { categoryOf } from '../ledger/categories';
 import { Ledger } from '../ledger/ledger';
 import { MoneyPipe } from '../ledger/money-pipe';
@@ -21,7 +22,7 @@ import { ExpenseForm } from './expense-form';
 })
 export class ExpenseEdit {
   private ledger = inject(Ledger);
-  private router = inject(Router);
+  private wayHome = inject(WayHome);
 
   public readonly id = input.required<RecordId>();
 
@@ -51,6 +52,6 @@ export class ExpenseEdit {
   };
 
   protected goHome() {
-    this.router.navigate(['/'], { replaceUrl: true });
+    this.wayHome.go();
   }
 }
