@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { ConfirmDialog } from '../confirm/confirm-dialog';
+import { WayHome } from '../home/way-home';
 import { Ledger } from '../ledger/ledger';
 import { MoneyPipe } from '../ledger/money-pipe';
 import { formatPlainDate } from '../ledger/plain-date';
@@ -16,7 +17,7 @@ import { Transfer } from './transfer';
 })
 export class PaymentView {
   private ledger = inject(Ledger);
-  private router = inject(Router);
+  private wayHome = inject(WayHome);
   private today = inject(Today);
 
   public readonly id = input.required<RecordId>();
@@ -38,6 +39,6 @@ export class PaymentView {
   };
 
   protected goHome() {
-    this.router.navigate(['/'], { replaceUrl: true });
+    this.wayHome.go();
   }
 }

@@ -21,7 +21,7 @@ export default defineConfig({
       use: { ...devices['Pixel 5'], viewport: { width: 393, height: 851 } },
     },
     {
-      // Typing and focus differ between the engines; the rest runs once.
+      // Typing, focus and scrolling differ between the engines; the rest runs once.
       name: 'Mobile Safari',
       use: { ...devices['iPhone 13'] },
       grep: /@keyboard/,

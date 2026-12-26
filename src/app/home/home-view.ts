@@ -1,5 +1,12 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { ConfirmDialog } from '../confirm/confirm-dialog';
 import { ExpenseForm } from '../expense/expense-form';
 import { effectOn } from '../ledger/balance';
@@ -12,6 +19,7 @@ import { SignedMoneyPipe } from '../ledger/signed-money-pipe';
 import { Today } from '../ledger/today';
 import { Standing } from '../payment/standing';
 import { Transfer } from '../payment/transfer';
+import { WayHome } from './way-home';
 
 interface Day {
   readonly date: PlainDate;
@@ -59,6 +67,17 @@ export class HomeView {
     }
     return days;
   });
+
+  constructor() {
+    const wayHome = inject(WayHome);
+    // On destroy the list is gone already, and with it the place.
+    inject(Router)
+      .events.pipe(takeUntilDestroyed())
+      .subscribe((event) => {
+        if (event instanceof NavigationStart) wayHome.remember();
+      });
+    afterNextRender(() => wayHome.arrive());
+  }
 
   protected askToSettle() {
     this.settling.set(this.ledger.settlement());
