@@ -93,6 +93,7 @@ describe('AppComponent', () => {
     const put = failWrites();
     await enterNames();
     expect(all('save-error').length).toBe(1);
+    expect(all('save-error')[0].classList).not.toContain('notification');
     expect(all<HTMLInputElement>('name-input')[1].value).toBe('Sam');
     put.mockRestore();
     await click('save-people-button');
@@ -192,6 +193,7 @@ describe('AppComponent', () => {
     await settled();
     expect(all<HTMLInputElement>('note-input')[0].value).toBe('Cinema');
     expect(all('expense-gone').length).toBe(1);
+    expect(all('expense-gone')[0].classList).not.toContain('notification');
     expect(all<HTMLButtonElement>('save-expense-button')[0].disabled).toBe(
       true,
     );

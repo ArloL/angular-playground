@@ -4,8 +4,8 @@ import { Component, input } from '@angular/core';
 @Component({
   selector: 'apezzi-save-error',
   template: `
-    <div
-      class="notification is-danger my-3 has-text-centered"
+    <p
+      class="has-text-danger is-size-4 my-3 has-text-centered"
       role="alert"
       data-testid="save-error"
     >
@@ -15,7 +15,7 @@ import { Component, input } from '@angular/core';
       <span class="icon" aria-hidden="true">
         <i class="fa-solid fa-floppy-disk"></i>
       </span>
-    </div>
+    </p>
   `,
 })
 export class SaveError {

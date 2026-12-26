@@ -160,18 +160,21 @@
   }
 
   @if (gone()) {
-    <div
-      class="notification is-danger has-text-centered"
+    <p
+      class="has-text-danger is-size-4 has-text-centered my-3"
       role="alert"
       data-testid="expense-gone"
     >
       <span class="icon" role="img" aria-label="Deleted on the other phone">
-        <i class="fa-solid fa-user"></i>
+        <i class="fa-solid fa-receipt"></i>
+      </span>
+      <span class="icon" aria-hidden="true">
+        <i class="fa-solid fa-arrow-right"></i>
       </span>
       <span class="icon" aria-hidden="true">
         <i class="fa-solid fa-trash"></i>
       </span>
-    </div>
+    </p>
   }
 
   @if (failed()) {
