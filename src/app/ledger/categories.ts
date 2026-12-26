@@ -16,13 +16,13 @@ export const CATEGORIES: readonly Category[] = [
   { key: 'dining', icon: 'fa-utensils', label: 'Dining' },
   { key: 'bakery', icon: 'fa-bread-slice', label: 'Bakery' },
   { key: 'toiletries', icon: 'fa-pump-soap', label: 'Toiletries' },
-  { key: 'laundry', icon: 'fa-soap', label: 'Laundry' },
-  { key: 'home', icon: 'fa-house', label: 'Home' },
+  { key: 'laundry', icon: 'fa-shirt', label: 'Laundry' },
+  { key: 'home', icon: 'fa-lightbulb', label: 'Home' },
   { key: 'furniture', icon: 'fa-chair', label: 'Furniture' },
   { key: 'transit', icon: 'fa-train', label: 'Transit' },
   { key: 'car', icon: 'fa-car', label: 'Car' },
   { key: 'activities', icon: 'fa-ticket', label: 'Activities' },
-  { key: 'accommodation', icon: 'fa-hotel', label: 'Accommodation' },
+  { key: 'accommodation', icon: 'fa-bed', label: 'Accommodation' },
   OTHER_CATEGORY,
 ];
 
