@@ -1,11 +1,9 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
   effect,
   inject,
   input,
-  linkedSignal,
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -23,7 +21,7 @@ import { signOf } from './sync-sign';
 /** Asks which of the two people I am, and takes over the shared ledger. */
 @Component({
   selector: 'apezzi-join-view',
-  imports: [ConfirmDialog, NgTemplateOutlet, SaveError, ShareLink, Standing],
+  imports: [ConfirmDialog, SaveError, ShareLink, Standing],
   templateUrl: './join-view.html',
   styles: `
     .way {
@@ -51,20 +49,15 @@ export class JoinView {
 
   protected shared = signal<SharedLedger | null>(null);
   protected people = this.ledger.people;
-  /** For this invite, whatever `crossed` says. */
-  protected insisting = linkedSignal({
-    source: this.invite,
-    computation: () => false,
-  });
   /**
    * This phone has shared too. If each followed the other's link, they would
-   * swap ledgers and never meet; so only the higher space gives way unasked.
+   * swap ledgers and never meet; so only the higher space gives way.
    * Both phones find the same one, without a connection.
    */
   protected crossed = computed(() => {
     const own = this.ledger.invite()?.space;
     const other = this.invite()?.space;
-    return !!own && !!other && own < other && !this.insisting();
+    return !!own && !!other && own < other;
   });
   protected own = {
     count: computed(() => this.ledger.entries().length),
