@@ -25,9 +25,7 @@ import { SignedMoneyPipe } from '../ledger/signed-money-pipe';
     }
 
     .name {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
     }
   `,
 })

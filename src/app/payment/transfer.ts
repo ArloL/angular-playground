@@ -24,9 +24,7 @@ import { RecordId } from '../ledger/records';
     }
 
     .name {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
     }
 
     .money {
