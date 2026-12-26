@@ -4,7 +4,7 @@ Two people keep their shared expenses in one ledger and see who owes whom. Each 
 
 ## First start
 
-Two different names, and which of them this phone belongs to. No login, no sample data. Both can be changed in the settings.
+The app's icon and name, then two different names, and which of them this phone belongs to: a person with a check mark is the sign for me, everywhere. No login, no sample data. Both can be changed in the settings.
 
 Below that a field for the link from the other phone, see [Sharing](#sharing).
 

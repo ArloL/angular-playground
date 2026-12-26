@@ -81,6 +81,14 @@ describe('AppComponent', () => {
     expect(TestBed.inject(Ledger).people()?.me.current.name).toBe('Sam');
   });
 
+  it('marks me with a person, not with a phone', async () => {
+    const signs = () =>
+      all('me-button').map((button) => button.querySelector('i')!.className);
+    expect(signs()).toEqual(['fa-solid fa-user-check', 'fa-solid fa-user']);
+    await click('me-button', 1);
+    expect(signs()).toEqual(['fa-solid fa-user', 'fa-solid fa-user-check']);
+  });
+
   it('keeps the names when they cannot be saved', async () => {
     const put = failWrites();
     await enterNames();

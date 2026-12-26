@@ -15,3 +15,14 @@
     }
   }
 }
+
+.app {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+
+  img {
+    border-radius: 0.6rem;
+  }
+}
