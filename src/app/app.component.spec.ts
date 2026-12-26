@@ -10,6 +10,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { AppComponent } from './app.component';
 import { routes } from './app.routes';
 import { Ledger } from './ledger/ledger';
+import { LedgerDatabase } from './ledger/ledger-database';
 
 function failWrites() {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -50,6 +51,12 @@ describe('AppComponent', () => {
   beforeEach(async () => {
     globalThis.indexedDB = new IDBFactory();
     localStorage.clear();
+    await start();
+  });
+
+  /** Again after an earlier one: what is stored stays. */
+  async function start() {
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
@@ -62,9 +69,12 @@ describe('AppComponent', () => {
     const ledger = TestBed.inject(Ledger);
     await vi.waitUntil(() => ledger.state() === 'ready');
     await settled();
-  });
+  }
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   async function enterNames() {
     await type('name-input', 'Robin');
@@ -280,22 +290,133 @@ describe('AppComponent', () => {
     expect(all<HTMLInputElement>('amount-input')[0].value).toBe('12.50');
   });
 
-  it('keeps no draft of an untouched form, nor of an edit', async () => {
-    await enterNames();
-    expect(localStorage.length).toBe(0);
-    await type('amount-input', '1');
-    expect(localStorage.length).toBe(1);
-    await type('amount-input', '');
-    await click('payer-button', 1);
-    await click('payer-button', 0);
-    expect(localStorage.length).toBe(0);
+  const value = (testId: string) => all<HTMLInputElement>(testId)[0].value;
 
+  /** The app comes back into view on that day. */
+  async function onDay(date: string) {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${date}T12:00:00`) });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await fixture.whenStable();
+  }
+
+  async function chooseAllButTyping() {
+    await click('category-car-button');
+    await click('payer-button', 1);
+    await click('split-exact-button');
+    const [date] = all<HTMLInputElement>('date-input');
+    date.value = '2026-03-07';
+    date.dispatchEvent(new Event('change', { bubbles: true }));
+    await fixture.whenStable();
+  }
+
+  function expectDefaults(today: string) {
+    const pressed = (testId: string) =>
+      all(testId)[0].getAttribute('aria-pressed');
+    expect(pressed('category-groceries-button')).toBe('true');
+    expect(pressed('payer-button')).toBe('true');
+    expect(pressed('split-half-button')).toBe('true');
+    expect(value('date-input')).toBe(today);
+  }
+
+  it('keeps no draft of an edit', async () => {
+    await enterNames();
     await type('amount-input', '10');
     await click('save-expense-button');
     await click('expense-link');
     await type('note-input', 'Bread');
     expect(localStorage.length).toBe(0);
     await click('nav-home');
-    expect(all<HTMLInputElement>('note-input')[0].value).toBe('');
+    expect(value('note-input')).toBe('');
+  });
+
+  it('goes back to the defaults once nothing is typed any more', async () => {
+    await enterNames();
+    await onDay('2026-03-14');
+    const giveUp = async () => {
+      await type('amount-input', '30');
+      await chooseAllButTyping();
+      await type('amount-input', '');
+    };
+    await giveUp();
+    expect(localStorage.length).toBe(0);
+    await click('nav-settings');
+    await click('nav-home');
+    expectDefaults('2026-03-14');
+
+    await giveUp();
+    await start();
+    expectDefaults('2026-03-14');
+
+    // Left open overnight.
+    await giveUp();
+    await onDay('2026-03-17');
+    expectDefaults('2026-03-17');
+  });
+
+  it('dates an expense on the day it was typed', async () => {
+    await enterNames();
+    await onDay('2026-03-14');
+    await type('amount-input', '30');
+    await onDay('2026-03-15');
+    expect(value('date-input')).toBe('2026-03-14');
+    await start();
+    expect(value('date-input')).toBe('2026-03-14');
+    await click('save-expense-button');
+    const [entry] = TestBed.inject(Ledger).entries();
+    expect(entry.current.date).toBe('2026-03-14');
+    expect(value('date-input')).toBe('2026-03-15');
+  });
+
+  it('takes the current day for what is typed after giving up', async () => {
+    await enterNames();
+    await onDay('2026-03-14');
+    await type('note-input', 'Bread');
+    await onDay('2026-03-15');
+    await type('note-input', '');
+    await type('note-input', 'Milk');
+    expect(value('date-input')).toBe('2026-03-15');
+  });
+
+  it('drops a draft that comes back after it was saved', async () => {
+    await enterNames();
+    await type('amount-input', '9');
+    const [key] = Object.keys(localStorage);
+    const draft = localStorage.getItem(key)!;
+    await click('save-expense-button');
+    expect(localStorage.length).toBe(0);
+    // The browser was killed before the removal reached the disk.
+    localStorage.setItem(key, draft);
+    await start();
+    expect(all('expense-link').length).toBe(1);
+    expect(value('amount-input')).toBe('');
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('saves once when home is left and entered during the save', async () => {
+    await enterNames();
+    await type('amount-input', '9');
+    const database = TestBed.inject(LedgerDatabase);
+    const write = database.write.bind(database);
+    let resolve = () => undefined as void;
+    const answer = new Promise<void>((done) => (resolve = done));
+    vi.spyOn(database, 'write').mockImplementation(async (changes) => {
+      const written = await write(changes);
+      await answer;
+      return written;
+    });
+    await click('save-expense-button');
+    await click('nav-settings');
+    await click('nav-home');
+    expect(value('amount-input')).toBe('9');
+    await click('save-expense-button');
+    resolve();
+    await settled();
+    expect(all('expense-link').length).toBe(1);
+    expect(value('amount-input')).toBe('');
+    expect(localStorage.length).toBe(0);
+    const { rows } = await database.read();
+    expect(
+      rows.filter(({ current }) => current.kind === 'expense').length,
+    ).toBe(1);
   });
 });

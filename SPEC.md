@@ -26,7 +26,7 @@ From top to bottom:
 | Category | groceries | one of a fixed list, `src/app/ledger/categories.ts` |
 | Note | empty | up to 200 characters |
 | Paid by | me | |
-| Date | today | a calendar day, unaffected by time zones |
+| Date | today | a calendar day, unaffected by time zones; an entry saved later keeps the day it was typed |
 | Split | half and half | or exact amounts |
 
 - **Half and half:** the payer bears an odd cent. Of 10.01 € paid by Robin, Robin bears 5.01 € and Sam 5.00 €.
@@ -71,7 +71,7 @@ Only the button saves. Enter, or the keyboard's done key, closes the keyboard.
 
 A failed save shows an error, keeps what was entered and can be tried again.
 
-What is typed into the entry form on home stays on this phone until it is saved, also when home is left or the app is closed, whereas an edit, names or a starting balance left without saving are dropped.
+What is typed into the entry form on home stays on this phone until it is saved, also when home is left or the app is closed, whereas an edit, names or a starting balance left without saving are dropped. Without an amount, a note or a share there is nothing to keep: payer, date, category and split are the defaults again.
 
 ## Version
 
